@@ -3,7 +3,7 @@ import { render, screen } from '@testing-library/react';
 import { MemoryRouter, Routes, Route, useOutletContext } from 'react-router-dom';
 import App from './App';
 
-// The real firebase.js connects to Firebase as soon as it's imported, which needs the app's config (not set in
+// The real firebase.ts connects to Firebase as soon as it's imported, which needs the app's config (not set in
 // tests). These tests are signed out, so nothing here talks to the database.
 jest.mock('./firebase', () => ({
   auth: {},

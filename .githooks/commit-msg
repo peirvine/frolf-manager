@@ -1,2 +1,2 @@
 #!/bin/sh
-node scripts/checkCommitMsg.js "$1"
+node scripts/checkCommitMsg.ts "$1"
