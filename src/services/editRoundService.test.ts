@@ -53,6 +53,15 @@ describe("editRound", () => {
     expect(results()).toEqual(expected)
   })
 
+  test("keeps the round's doinks", async () => {
+    await playSeason(ROUNDS.slice(0, 1))
+    const [saved] = cards()
+    db.write(`maftb/scorecards/${SEASON}/${saved.key}/doinks`, { Alice: 2 })
+    const [first] = cards()
+    await editRound("maftb", SEASON, first.key, newTotals({ Bob: "51" }), first)
+    expect(cards()[0].round.doinks).toEqual({ Alice: 2 })
+  })
+
   test("rejects a score that isn't a number", async () => {
     await playSeason(ROUNDS.slice(0, 1))
     const [first] = cards()

@@ -168,6 +168,8 @@ export interface StoredCard {
   handicapsApplied?: boolean
   handicaps?: HandicapList
   hatWinners?: string[]
+  // { uDiscName: doinks thrown that round }, for the doink fund players on the card
+  doinks?: Record<string, number>
 }
 
 export type ScorecardMap = Record<string, StoredCard>
@@ -184,6 +186,7 @@ export interface ParsedCard {
   isOffSeason?: boolean
   handicapsApplied?: boolean
   handicaps?: HandicapList
+  doinks?: Record<string, number>
 }
 
 /****************** Elo ******************/
@@ -266,6 +269,18 @@ export interface PlayerCount {
   count: number
 }
 
+// One player's doinks in one round
+export interface RoundDoinks extends PlayerCount {
+  course: string
+  date: string
+}
+
+export interface DoinkAverage {
+  player: string
+  average: number
+  rounds: number
+}
+
 export interface Ace {
   player: string
   course: string
@@ -291,6 +306,9 @@ export interface LeagueStats {
   doinkFund: boolean
   mostDoinks: PlayerCount[]
   fewestDoinks: PlayerCount[]
+  mostDoinksInRound: RoundDoinks[]
+  mostDoinksPerRound: DoinkAverage[]
+  fewestDoinksPerRound: DoinkAverage[]
 }
 
 export interface SeasonEndStats extends LeagueStats {
@@ -325,6 +343,8 @@ export interface DoinkPlayer {
   uid: string
   name?: string
   doinks: number | string
+  // Doinks since this player's last submitted round; moved onto the card when the next one is added
+  roundDoinks?: number
 }
 
 export interface DoinkExpense {

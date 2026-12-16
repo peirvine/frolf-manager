@@ -1,7 +1,7 @@
 import { getLeagueSettings, getScorecards, getELOHistory, getCurrentElo, getSeasonStats, getElosOfAllPlayers, getLeagueMembers, getDoinkFundPlayers, getHatCounts } from '../firebase';
 import { getEloStats } from './eloService';
 import { isOffSeasonCard, normalizeCourse, getCardStrokesPerHole, pickTop, getPreviousSeason, getAces, leagueHasHats } from './statsUtils';
-import type { CourseCount, CourseDifficulty, DoinkPlayer, EloHistories, EloMap, EloStats, EloSwing, LeagueInfo, LeagueStats, PlayerCount, PlayerElo, ScorecardMap, SeasonEndStats } from '../types';
+import type { CourseCount, CourseDifficulty, DoinkAverage, DoinkPlayer, EloHistories, EloMap, EloStats, EloSwing, LeagueInfo, LeagueStats, PlayerCount, PlayerElo, RoundDoinks, ScorecardMap, SeasonEndStats } from '../types';
 
 export const getLeagueStats = async (league: string): Promise<LeagueStats> => {
   const settings = await getLeagueSettings(league)
@@ -59,18 +59,37 @@ export const getLeagueStats = async (league: string): Promise<LeagueStats> => {
     doinkFund: Boolean(leagueSettings.doinkFund),
     mostDoinks: doinks.mostDoinks || [],
     fewestDoinks: doinks.fewestDoinks || [],
+    ...getRoundDoinkStats(leagueSettings.doinkFund ? scorecards : undefined),
   }
 
   return stats
 }
 
-const getDoinkStats = (players: Record<string, DoinkPlayer> | DoinkPlayer[] | undefined | null): { mostDoinks?: PlayerCount[]; fewestDoinks?: PlayerCount[] } => {
+export const getDoinkStats = (players: Record<string, DoinkPlayer> | DoinkPlayer[] | undefined | null): { mostDoinks?: PlayerCount[]; fewestDoinks?: PlayerCount[] } => {
   const counts = Object.values(players || {})
     .filter(player => player && Number.isFinite(Number(player.doinks)))
     .map(player => ({ player: player.name ?? "", count: Number(player.doinks) }))
   return {
     mostDoinks: pickTop(counts, entry => entry.count),
     fewestDoinks: pickTop(counts, entry => -entry.count),
+  }
+}
+
+// From the doinks saved on this season's cards; cards added before they were tracked have none and aren't counted
+export const getRoundDoinkStats = (scorecards: ScorecardMap | undefined): Pick<LeagueStats, "mostDoinksInRound" | "mostDoinksPerRound" | "fewestDoinksPerRound"> => {
+  const rounds: RoundDoinks[] = Object.values(scorecards || {}).flatMap(card =>
+    Object.entries(card.doinks || {}).map(([player, count]) => ({ player, count: Number(count) || 0, course: card.Course, date: card.Date })))
+  const totals: Record<string, { doinks: number; rounds: number }> = {}
+  rounds.forEach(({ player, count }) => {
+    const total = totals[player] || (totals[player] = { doinks: 0, rounds: 0 })
+    total.doinks += count
+    total.rounds++
+  })
+  const averages: DoinkAverage[] = Object.entries(totals).map(([player, total]) => ({ player, average: total.doinks / total.rounds, rounds: total.rounds }))
+  return {
+    mostDoinksInRound: pickTop(rounds.filter(round => round.count > 0), round => round.count),
+    mostDoinksPerRound: pickTop(averages, entry => entry.average),
+    fewestDoinksPerRound: pickTop(averages, entry => -entry.average),
   }
 }
 

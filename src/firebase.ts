@@ -14,7 +14,7 @@ import {
   type User,
 } from "firebase/auth";
 import { getFirestore, connectFirestoreEmulator } from "firebase/firestore"
-import { getDatabase, connectDatabaseEmulator, ref, set, child, get, update, push, remove, runTransaction, onValue, type DataSnapshot } from "firebase/database";
+import { getDatabase, connectDatabaseEmulator, ref, set, child, get, update, push, remove, runTransaction, onValue, type DataSnapshot, increment } from "firebase/database";
 import { getFunctions, httpsCallable, connectFunctionsEmulator } from "firebase/functions";
 import { initializeAppCheck, ReCaptchaEnterpriseProvider } from "firebase/app-check";
 import type {
@@ -156,7 +156,8 @@ export async function writeScorecardToDatabase(league: string | null | undefined
       isOffSeason: card.isOffSeason,
       handicapsApplied: Boolean(card.handicapsApplied),
       // Only leagues with handicaps; undefined values are rejected by set()
-      ...(card.handicaps ? { handicaps: card.handicaps } : {})
+      ...(card.handicaps ? { handicaps: card.handicaps } : {}),
+      ...(card.doinks ? { doinks: card.doinks } : {})
     })
     return {code: "success", message: "Scorecard added successfully.", key: newId}
   } catch (error) {
@@ -930,10 +931,11 @@ export function logDoinkEvent (params: DoinkEventParams) {
   logEvent(analytics, 'doink_updated', params)
 }
 
-export function updateDoinkBalanceV3 (league: string, player: string, newBalance: number): Promise<Result> {
+// `roundChange` moves the count for the player's next round along with their season total
+export function updateDoinkBalanceV3 (league: string, player: string, newBalance: number, roundChange = 0): Promise<Result> {
   if (!league) return missingLeague()
   const db = getDatabase();
-  return update(ref(db, league + '/doinkfund/players/' + player), {doinks: newBalance})
+  return update(ref(db, league + '/doinkfund/players/' + player), {doinks: newBalance, ...(roundChange ? {roundDoinks: increment(roundChange)} : {})})
   .then((): Result => {
     return {code: "success", message: "Doink added"}
   })
@@ -1189,3 +1191,18 @@ export const deleteFeedback = (id: string) => callFunction('deleteFeedback', { i
 
 // Re-exported so pages that read the signed-in person's record have the shape in one place
 export type { UserRecord, BillingStatus }
+
+// Takes doinks that were just saved on a card off each player's round count ({ doink player key: count }). Subtracting,
+// rather than writing 0, keeps any doink added while the card was being submitted.
+export function takeRoundDoinks (league: string, taken: Record<string, number>): Promise<Result> {
+  if (!league) return missingLeague()
+  const changes = Object.fromEntries(Object.entries(taken).map(([key, count]) => [`${key}/roundDoinks`, increment(-count)]))
+  return update(ref(getDatabase(), league + '/doinkfund/players'), changes)
+  .then((): Result => {
+    return {code: "success", message: "Round doinks reset"}
+  })
+  .catch((error): Result => {
+    logEvent(analytics, 'The system failed to reset the round doinks', {error: error} );
+    return {code: "error", message: "Could not reset the round doinks"}
+  });
+}

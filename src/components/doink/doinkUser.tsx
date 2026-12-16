@@ -41,7 +41,10 @@ export default function DoinkUser(props: DoinkUserProps) {
       newBalance = doinkHolder - 1
     }
 
-    updateDoinkBalanceV3(league, props.playerKey, newBalance).then(res => {
+    // A removal only comes off the next round if there's something waiting there
+    const roundChange = action === "up" ? 1 : roundDoinks > 0 ? -1 : 0
+
+    updateDoinkBalanceV3(league, props.playerKey, newBalance, roundChange).then(res => {
           if (res.code === "success") {
             logDoinkEvent({
               league,
@@ -61,6 +64,7 @@ export default function DoinkUser(props: DoinkUserProps) {
       setDoinkHolder(newBalance)
   }
 
+  const roundDoinks = Math.max(0, Number(player.roundDoinks) || 0)
   const isMe = player.uid === props.user
   const capPercent = maxDoink ? Math.min(100, (doinkHolder / maxDoink) * 100) : 0
 
@@ -73,6 +77,7 @@ export default function DoinkUser(props: DoinkUserProps) {
       </Snackbar>
       <div className="doinkPlayerInfo">
         <strong>{player.name}{isMe && <span className="doinkYou">You</span>}</strong>
+        <small className="doinkWaiting">{roundDoinks} ready for the next round</small>
         {/* How close they are to the season cap */}
         <div className="doinkBar" title={`${doinkHolder} of ${maxDoink}`}>
           <span style={{ width: `${capPercent}%` }} />

@@ -157,6 +157,24 @@ export default function LeagueStats(props: { league: string }) {
                     )) : <small>–</small>}
                   </div>
                   <div className="statTile">
+                    <span className="statLabel">Most Doinks in a Round</span>
+                    {stats.mostDoinksInRound.length > 0 ? stats.mostDoinksInRound.map((round, index) => (
+                      <div key={index}>{round.player} <small>{round.count} at {round.course}</small></div>
+                    )) : <small>–</small>}
+                  </div>
+                  <div className="statTile">
+                    <span className="statLabel">Most Doinks per Round</span>
+                    {stats.mostDoinksPerRound.length > 0 ? stats.mostDoinksPerRound.map(player => (
+                      <div key={player.player}>{player.player} <small>{player.average.toFixed(2)} avg</small></div>
+                    )) : <small>–</small>}
+                  </div>
+                  <div className="statTile">
+                    <span className="statLabel">Fewest Doinks per Round</span>
+                    {stats.fewestDoinksPerRound.length > 0 ? stats.fewestDoinksPerRound.map(player => (
+                      <div key={player.player}>{player.player} <small>{player.average.toFixed(2)} avg</small></div>
+                    )) : <small>–</small>}
+                  </div>
+                  <div className="statTile">
                     <span className="statLabel">Fewest Doinks</span>
                     {stats.fewestDoinks.length > 0 ? stats.fewestDoinks.map(player => (
                       <div key={player.player}>{player.player} <small>{player.count} {player.count === 1 ? "doink" : "doinks"}</small></div>

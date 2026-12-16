@@ -57,6 +57,16 @@ describe("getLeagueStats", () => {
     })
   })
 
+  test("works out the round doink stats from the cards that have them", async () => {
+    seedLeague()
+    db.write(`maftb/scorecards/${S2}/a/doinks`, { Alice: 3, Bob: 0 })
+    db.write(`maftb/scorecards/${S2}/c/doinks`, { Alice: 0, Cara: 1 })
+    const stats = await getLeagueStats("maftb")
+    expect(stats.mostDoinksInRound).toEqual([expect.objectContaining({ player: "Alice", count: 3, course: "Bryant" })])
+    expect(stats.mostDoinksPerRound).toEqual([{ player: "Alice", average: 1.5, rounds: 2 }])
+    expect(stats.fewestDoinksPerRound).toEqual([{ player: "Bob", average: 0, rounds: 1 }])
+  })
+
   test("uses saved Elo stats when there are some", async () => {
     seedLeague()
     db.write(`maftb/stats/${S2}`, { calculatedAt: 1, mostImproved: [{ player: "Saved" }] })

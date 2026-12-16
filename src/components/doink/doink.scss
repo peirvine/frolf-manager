@@ -144,3 +144,52 @@
     padding: 10px 12px;
   }
 }
+
+// Season stats: tiles share each row's width, so any number of them fills it
+.doink {
+  .doinkStats {
+    margin-bottom: 16px;
+
+    h3 {
+      margin: 0 0 12px;
+      font-size: 1.2rem;
+      color: $navy;
+    }
+  }
+
+  .doinkStatGrid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .doinkStat {
+    flex: 1 1 200px;
+    min-width: 0;
+    @include card;
+    padding: 14px 16px;
+    overflow-wrap: anywhere;
+
+    .doinkLabel {
+      display: block;
+      margin-bottom: 6px;
+    }
+
+    strong {
+      display: block;
+      font-size: 1.25rem;
+      line-height: 1.3;
+      color: $navy;
+    }
+
+    small {
+      display: block;
+      opacity: 0.7;
+    }
+
+    // Ties list each player
+    .doinkStatEntry + .doinkStatEntry {
+      margin-top: 8px;
+    }
+  }
+}

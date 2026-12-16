@@ -307,7 +307,7 @@ const updateCurrentElos = async (league: string, season: Season, simulation = fa
   return elos
 }
 
-const weightedAverage = (nums: number[], weights: number[]): number => {
+export const weightedAverage = (nums: number[], weights: number[]): number => {
   const [sum, weightSum] = weights.reduce(
     (acc, w, i) => {
       acc[0] = acc[0] + nums[i] * w;

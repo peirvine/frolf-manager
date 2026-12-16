@@ -1,7 +1,8 @@
 // import { addScorecardToGoogle } from './googleSheetsService'
-import { getLeagueSettings, writeScorecardToDatabase, setCardHatWinners } from '../firebase'
+import { getLeagueSettings, writeScorecardToDatabase, setCardHatWinners, takeRoundDoinks } from '../firebase'
 import { calculateElo, changeHatWinners, type EloSimulation } from './eloService'
 import { refreshHandicaps, snapshotHandicaps } from './handicapStore'
+import { claimRoundDoinks } from './doinkService'
 import { combineUDiscCards, getUDiscHoleNames } from './uDiscCsv'
 import { getUDiscNameLookup, toMainUDiscName } from './uDiscNames'
 import type { CardPlayer, ParsedCard, Result } from '../types'
@@ -80,10 +81,14 @@ export async function uDiscDump (card: string | string[], league: string | null 
         if (!handicaps) return {code: "error", message: "Error, could not read the current handicaps. Card not added."}
         returnValue.handicaps = handicaps
       }
+      const claim = settings.doinkFund ? await claimRoundDoinks(leagueId, playerArray) : null
+      if (claim && Object.keys(claim.doinks).length > 0) returnValue.doinks = claim.doinks
       const written = await writeScorecardToDatabase(leagueId, returnValue, season)
       response = written
       if (written.code === "error") return written
       const cardSaved = true
+      // Only once the card holding them is saved, so a failed submit doesn't lose any
+      const doinksReset = !claim || Object.keys(claim.taken).length === 0 || (await takeRoundDoinks(leagueId, claim.taken)).code !== "error"
       if (!isPreseason) {
         const res = await calculateElo(returnValue, season, leagueId)
         if (res) {
@@ -102,6 +107,9 @@ export async function uDiscDump (card: string | string[], league: string | null 
       const handicapRes = cardSaved ? await refreshHandicaps(leagueId, settings) : null
       if (cardSaved && handicapRes && handicapRes.code === "error" && response.code === "success") {
         response = {code: "error", message: response.message + " Handicaps could not be updated."}
+      }
+      if (!doinksReset && response.code === "success") {
+        response = {code: "error", message: response.message + " The round doink counts could not be reset."}
       }
     } else {
       const elo = await calculateElo(returnValue, season, leagueId, true)

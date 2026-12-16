@@ -48,6 +48,57 @@ describe("uDiscDump", () => {
     expect(savedCards().map(card => card.handicapsApplied)).toEqual([true, false])
   })
 
+  test("moves each player's waiting doinks onto the card", async () => {
+    seed("maftb", { doinkFund: true })
+    const [alice, bob] = Object.values(db.read<Record<string, { id: string }>>("maftb/players"))
+    db.write("maftb/doinkfund/players", {
+      a: { uid: alice.id, doinks: 5, roundDoinks: 2 },
+      b: { uid: bob.id, doinks: 1 },
+      // Not on the card, so theirs wait for their own round
+      c: { uid: "someone else", doinks: 4, roundDoinks: 4 },
+    })
+    await uDiscDump(uDiscCsv({ scores: { Alice: 0, Bob: 6 } }), "maftb")
+
+    expect(savedCards()[0].doinks).toEqual({ Alice: 2, Bob: 0 })
+    expect(db.read("maftb/doinkfund/players")).toMatchObject({ a: { doinks: 5, roundDoinks: 0 }, c: { roundDoinks: 4 } })
+  })
+
+  const waitingDoinks = () => {
+    const [alice] = Object.values(db.read<Record<string, { id: string }>>("maftb/players"))
+    db.write("maftb/doinkfund/players", { a: { uid: alice.id, doinks: 5, roundDoinks: 2 } })
+  }
+  const waiting = () => db.read("maftb/doinkfund/players/a/roundDoinks")
+
+  test("keeps doinks waiting when the card can't be saved", async () => {
+    seed("maftb", { doinkFund: true })
+    waitingDoinks()
+    db.fail("writeScorecardToDatabase")
+    expect(await uDiscDump(uDiscCsv({ scores: { Alice: 0 } }), "maftb")).toMatchObject({ code: "error" })
+    expect(waiting()).toBe(2)
+  })
+
+  test("says so when the doink counts can't be reset", async () => {
+    seed("maftb", { doinkFund: true })
+    waitingDoinks()
+    db.fail("takeRoundDoinks")
+    expect(await uDiscDump(uDiscCsv({ scores: { Alice: 0 } }), "maftb")).toEqual({
+      code: "error", message: "Card and Elo added successfully. The round doink counts could not be reset.",
+    })
+  })
+
+  test("leaves doinks alone for simulations and leagues without a doink fund", async () => {
+    seed("maftb", { doinkFund: true })
+    waitingDoinks()
+    await uDiscDump(uDiscCsv({ scores: { Alice: 0 } }), "maftb", true)
+    expect(waiting()).toBe(2)
+
+    seed()
+    waitingDoinks()
+    await uDiscDump(uDiscCsv({ scores: { Alice: 0 } }), "maftb")
+    expect(waiting()).toBe(2)
+    expect(savedCards()[0].doinks).toBeUndefined()
+  })
+
   test("saves off-season rounds without touching Elo", async () => {
     seed("maftb", { isPreseason: true })
     expect(await uDiscDump(uDiscCsv({ course: "Bryant", scores: { Alice: 0 } }), "maftb")).toMatchObject({

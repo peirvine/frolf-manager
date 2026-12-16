@@ -28,6 +28,9 @@ export default function SeasonStats (stats: Partial<SeasonEndStats>) {
   const aces = stats.aces || []
   const mostDoinks = stats.mostDoinks || []
   const fewestDoinks = stats.fewestDoinks || []
+  const mostDoinksInRound = stats.mostDoinksInRound || []
+  const mostDoinksPerRound = stats.mostDoinksPerRound || []
+  const fewestDoinksPerRound = stats.fewestDoinksPerRound || []
 
   return (
     <div className="historyCard seasonStatsCard">
@@ -104,6 +107,27 @@ export default function SeasonStats (stats: Partial<SeasonEndStats>) {
           <StatTile label="Most Doinks">
             {mostDoinks.map(player => (
               <div key={player.player}>{player.player} <small>{player.count} {player.count === 1 ? "doink" : "doinks"}</small></div>
+            ))}
+          </StatTile>
+        )}
+        {mostDoinksInRound.length > 0 && (
+          <StatTile label="Most Doinks in a Round">
+            {mostDoinksInRound.map((round, index) => (
+              <div key={index}>{round.player} <small>{round.count} at {round.course}</small></div>
+            ))}
+          </StatTile>
+        )}
+        {mostDoinksPerRound.length > 0 && (
+          <StatTile label="Most Doinks per Round">
+            {mostDoinksPerRound.map(player => (
+              <div key={player.player}>{player.player} <small>{player.average.toFixed(2)} avg</small></div>
+            ))}
+          </StatTile>
+        )}
+        {fewestDoinksPerRound.length > 0 && (
+          <StatTile label="Fewest Doinks per Round">
+            {fewestDoinksPerRound.map(player => (
+              <div key={player.player}>{player.player} <small>{player.average.toFixed(2)} avg</small></div>
             ))}
           </StatTile>
         )}

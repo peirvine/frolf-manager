@@ -2,9 +2,10 @@ import { useState, useMemo } from 'react'
 import { Collapse, Alert, Button, type AlertColor } from '@mui/material'
 import type { AppUser } from '../../types'
 import DoinkUser from './doinkUser'
+import DoinkStats from './doinkStats'
 import { joinDoinkFundV2 } from '../../firebase'
 import { useLeague } from '../../context/leagueContext'
-import { useDoinkFund, useFeatures } from '../../context/leagueData'
+import { useDoinkFund, useFeatures, useScorecards } from '../../context/leagueData'
 import LockedFeature from '../plans/lockedFeature'
 import LeagueGate from '../../context/LeagueGate'
 
@@ -14,6 +15,7 @@ export default function Doink() {
   const { user, leagueId: league, settings, isLeagueAdmin } = useLeague()
   const { players: data, expenses, maxDoink } = useDoinkFund()
   const features = useFeatures()
+  const { current: scorecards } = useScorecards()
   const [open, setOpen] = useState(false)
   const [variant, setVariant] = useState<AlertColor>('info')
   const [alertMessage, setAlertMessage] = useState('')
@@ -118,6 +120,7 @@ export default function Doink() {
               )}
             </section>
           </div>
+          <DoinkStats players={data} scorecards={scorecards} />
         </>
       )}
       <section className="doinkCard aboutDoinks">

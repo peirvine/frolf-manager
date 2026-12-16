@@ -124,6 +124,7 @@ export const writeScorecardToDatabase = (league: string, card: ParsedCard, seaso
     Course: card.course, Layout: card.layout, Players: card.playerArray, Date: card.date, Par: card.par, id,
     dateAdded: new Date(2026, 0, id).toString(), rawUDiscCard: card.rawUDiscCard, isOffSeason: card.isOffSeason,
     handicapsApplied: Boolean(card.handicapsApplied), ...(card.handicaps ? { handicaps: card.handicaps } : {}),
+    ...(card.doinks ? { doinks: card.doinks } : {}),
   })
   return Promise.resolve({ code: "success", message: "Scorecard added successfully.", key })
 }
@@ -183,3 +184,9 @@ export const getLeagueMembers = (league: string): Promise<LeagueMember[] | "erro
 export const updateLeagueMembers = (league: string, members: LeagueMember[]) => writeResult('updateLeagueMembers', `${league}/players`, members)
 export const getUserDataV2 = (user: { displayName: string | null; uid: string }) => readResult<Record<string, unknown>, undefined, undefined>('getUserDataV2', `users/${user.displayName} ${user.uid}`, undefined, undefined)
 export const getDoinkFundPlayers = (league: string) => readResult<Record<string, DoinkPlayer>, undefined, undefined>('getDoinkFundPlayers', `${league}/doinkfund/players`, undefined, undefined)
+export const takeRoundDoinks = (league: string, taken: Record<string, number>) => {
+  const players = read<Record<string, DoinkPlayer>>(`${league}/doinkfund/players`)
+  return writeResult('takeRoundDoinks', `${league}/doinkfund/players`, Object.fromEntries(Object.entries(players).map(([key, player]) => (
+    [key, taken[key] ? { ...player, roundDoinks: (player.roundDoinks || 0) - taken[key] } : player]
+  ))))
+}
