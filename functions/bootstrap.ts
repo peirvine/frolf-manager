@@ -1,4 +1,4 @@
-import { memberList, rolesOf, type Players } from './membership.ts'
+import { memberList, rolesOf, treasurersOf, type Players } from './membership.ts'
 import { PERMANENT_SITE_ADMIN_UID, db, read, allUsers, seedLeagueElo } from './access.ts'
 
 export interface BootstrapResult {
@@ -39,6 +39,7 @@ export const bootstrap = async (): Promise<BootstrapResult> => {
     leagues++
     writes[`${id}/players`] = synced.length ? synced : null
     writes[`${id}/memberRoles`] = rolesOf(synced)
+    writes[`${id}/treasurers`] = treasurersOf(synced)
   }))
   await db().ref().update(writes)
   // Every active member of every league has a rating this season (existing ones are left alone)

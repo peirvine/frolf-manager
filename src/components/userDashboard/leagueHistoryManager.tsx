@@ -8,10 +8,12 @@ import type { AlertColor } from '@mui/material';
 import type { ReactElement } from 'react';
 import type { Award, LeagueHistoryEntry, LeagueMember, ScorecardMap, SeasonEndStats } from '../../types';
 import './userDashboard.scss'
+import useConfirm from '../confirmDialog/useConfirm'
 
 type EditableAward = Required<Award>
 
 export function LeagueHistoryManager(props: { league: string }) {
+  const { confirm, notify, confirmDialog } = useConfirm()
   const [rounds, setRounds] = useState<ScorecardMap | undefined>({});
   const [tournamentRounds, setTournamentRounds] = useState<string[]>([]);
   const [stats, setStats] = useState<Partial<SeasonEndStats>>({});
@@ -87,7 +89,7 @@ export function LeagueHistoryManager(props: { league: string }) {
     setDNFDialog(false);
   };
 
-  const handleAddHistory = () => {
+  const handleAddHistory = async () => {
     let awardObj: Award[] = []
     // eslint-disable-next-line array-callback-return
     awardList.map((award, index) => {
@@ -106,7 +108,7 @@ export function LeagueHistoryManager(props: { league: string }) {
     }
 
     if (awardObj.length === 0) {
-      const confirmAddHistory = window.confirm("Are you sure you want to continue without any awards?");
+      const confirmAddHistory = await confirm({ title: "Continue without any awards?", confirmLabel: "Continue" });
       if (!confirmAddHistory) {
         return;
       }
@@ -117,7 +119,7 @@ export function LeagueHistoryManager(props: { league: string }) {
         setAlertLevel(res.code)
         setAlertMessage(res.message)
       } else {
-        alert("There was an error adding the season stats. Please try again.")
+        notify("Couldn't add the season stats", "Please try again.")
       }
     })
   }
@@ -198,8 +200,8 @@ export function LeagueHistoryManager(props: { league: string }) {
     handleCloseDialog();
   };
   
-  const handleDelete = (season: string) => {
-    const confirmDelete = window.confirm("Are you sure you want to delete this season's stats? This cannot be undone.");
+  const handleDelete = async (season: string) => {
+    const confirmDelete = await confirm({ title: "Delete this season's stats?", message: "This cannot be undone.", confirmLabel: "Delete", destructive: true });
     if (!confirmDelete) {
       return;
     }
@@ -210,7 +212,7 @@ export function LeagueHistoryManager(props: { league: string }) {
         setAlertMessage(res.message)
         refreshHistory()
       } else {
-        alert("There was an error deleting the season stats. Please try again.")
+        notify("Couldn't delete the season stats", "Please try again.")
       }
     })
   }
@@ -436,6 +438,7 @@ export function LeagueHistoryManager(props: { league: string }) {
           {alertMessage}
         </Alert>
       </Snackbar>
+      {confirmDialog}
     </div>
   );
 }

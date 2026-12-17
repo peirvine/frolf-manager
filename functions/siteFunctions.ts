@@ -1,7 +1,7 @@
 import { onCall, HttpsError } from 'firebase-functions/v2/https'
 import { defineString } from 'firebase-functions/params'
 import { PERMANENT_SITE_ADMIN_UID, db, read, requireSignIn, requireText, allUsers, requireSiteAdmin, requireLeague, type Data } from './access.ts'
-import { memberList, rolesOf, type Players } from './membership.ts'
+import { memberList, rolesOf, treasurersOf, type Players } from './membership.ts'
 import { bootstrap } from './bootstrap.ts'
 
 // Where to announce new feedback: a Slack or Discord incoming-webhook URL, set in functions/.env as
@@ -101,6 +101,7 @@ export const deleteUser = onCall<Data>(async ({ auth, data }) => {
     if (remaining.length !== memberList(players).length) {
       writes[`${id}/players`] = remaining.length ? remaining : null
       writes[`${id}/memberRoles`] = rolesOf(remaining)
+      writes[`${id}/treasurers`] = treasurersOf(remaining)
     }
   }))
   await db().ref().update(writes)

@@ -61,8 +61,16 @@
           }
         }
       },
+      "treasury": {
+        ".write": "auth != null && (root.child($league).child('memberRoles').child(auth.uid).val() === 'Admin' || root.child($league).child('treasurers').child(auth.uid).val() === true || root.child('siteAdmins').child(auth.uid).val() === true)",
+        "reminders": {
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid && !newData.exists()"
+          }
+        }
+      },
       "doinkfund": {
-        ".write": "auth != null && (root.child($league).child('memberRoles').child(auth.uid).val() === 'Admin' || root.child('siteAdmins').child(auth.uid).val() === true)",
+        ".write": "auth != null && (root.child($league).child('memberRoles').child(auth.uid).val() === 'Admin' || root.child($league).child('treasurers').child(auth.uid).val() === true || root.child('siteAdmins').child(auth.uid).val() === true)",
         "players": {
           ".write": "auth != null && (root.child($league).child('memberRoles').child(auth.uid).exists() || root.child('siteAdmins').child(auth.uid).val() === true)"
         }

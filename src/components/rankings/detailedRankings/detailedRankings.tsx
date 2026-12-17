@@ -8,6 +8,7 @@ import LeagueGate from '../../../context/LeagueGate'
 import type { EloTrackingRecord } from '../../../types';
 
 import './detailedRankings.scss'
+import useConfirm from '../../confirmDialog/useConfirm'
 
 type Round = Omit<EloTrackingRecord, "id"> & { id: number | string }
 
@@ -63,6 +64,7 @@ function RoundCard ({ round, onShare }: { round: Round; onShare: (roundId: strin
 }
 
 export default function DetailedRankings() {
+  const { notify, confirmDialog } = useConfirm()
   const { value: data, loaded } = useEloTracking()
 
   const getImage = async (roundId: string) => {
@@ -80,7 +82,7 @@ export default function DetailedRankings() {
       };
       try {
         if (!navigator.canShare(data)) {
-          alert("Can't share, this is an error with the site sorry.");
+          notify("Can't share", "This is an error with the site, sorry.");
         }
         await navigator.share(data);
       } catch (err) {
@@ -109,6 +111,7 @@ export default function DetailedRankings() {
       {loaded && rounds.length === 0 && <i>No rounds have been calculated this season yet.</i>}
       {rounds.map(round => <RoundCard key={round.id} round={round} onShare={getImage} />)}
       </LeagueGate>
+      {confirmDialog}
     </div>
   );
 }

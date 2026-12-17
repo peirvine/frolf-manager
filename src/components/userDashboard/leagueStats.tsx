@@ -6,10 +6,12 @@ import { Button, Skeleton } from '@mui/material';
 import { toBlob } from 'html-to-image';
 import { AceAwards } from '../aceAward/aceAward';
 import type { LeagueMember, LeagueStats as LeagueStatsData, PlayerStats } from '../../types';
+import useConfirm from '../confirmDialog/useConfirm'
 
 type MemberWithStats = LeagueMember & { stats: PlayerStats }
 
 export default function LeagueStats(props: { league: string }) {
+  const { notify, confirmDialog } = useConfirm()
   const [stats, setStats] = useState<LeagueStatsData | null>(null);
   const [loading, setLoading] = useState(true);
   const [members, setMembers] = useState<LeagueMember[]>([])
@@ -72,7 +74,7 @@ export default function LeagueStats(props: { league: string }) {
     };
     try {
       if (!navigator.canShare(data)) {
-        alert("Can't share, this is an error with the site sorry.");
+        notify("Can't share", "This is an error with the site, sorry.");
       }
       await navigator.share(data);
     } catch (err) {
@@ -203,6 +205,7 @@ export default function LeagueStats(props: { league: string }) {
           {[0, 1, 2, 3, 4].map(i => <Skeleton key={i} variant="rounded" height={64} />)}
         </div>
       )}
+      {confirmDialog}
     </div>
   );
 }

@@ -7,8 +7,9 @@
 //  - League members: read their league; add scorecards; write the Elo, stats, hat, handicap and doink-player data the
 //    app works out as rounds are added.
 //  - League admins: also change a league's info (except the billing fields), edit or delete scorecards, run the doink fund.
+//  - Treasurers (a flag some members hold) and league admins: dues and fees, and the doink fund with its payments.
 //  - Site admins: all of the above in every league, and read the siteAdmins list and the feedback people send in.
-//  - Nobody from the browser: who is a member or admin (players, memberRoles), site admins, the siteAdmin flag, a
+//  - Nobody from the browser: who is a member, admin or treasurer (players, memberRoles, treasurers), site admins, the siteAdmin flag, a
 //    user's league list, billing and plan fields. Those change only through the Cloud Functions, which use the admin
 //    SDK and skip these rules.
 
@@ -19,10 +20,12 @@ const SITE_ADMIN = "root.child('siteAdmins').child(auth.uid).val() === true"
 const MEMBER = "root.child($league).child('memberRoles').child(auth.uid).exists()"
 const ADMIN = "root.child($league).child('memberRoles').child(auth.uid).val() === 'Admin'"
 
+const TREASURER = "root.child($league).child('treasurers').child(auth.uid).val() === true"
 const ROUND = "root.child($league).child('futureRounds').child($round)"
 const signedIn = "auth != null"
 const member = `${signedIn} && (${MEMBER} || ${SITE_ADMIN})`
 const admin = `${signedIn} && (${ADMIN} || ${SITE_ADMIN})`
+const money = `${signedIn} && (${ADMIN} || ${TREASURER} || ${SITE_ADMIN})`
 const ownRecord = `${signedIn} && $key.endsWith(' ' + auth.uid)`
 
 // Fields of a user's own record they may write themselves
@@ -80,8 +83,14 @@ export const rules = {
           },
         },
       },
+      // Dues and extra fees, and who has paid them
+      treasury: {
+        '.write': money,
+        // People may dismiss their own payment reminder, and nothing else
+        reminders: { $uid: { '.write': `${signedIn} && auth.uid === $uid && !newData.exists()` } },
+      },
       doinkfund: {
-        '.write': admin,
+        '.write': money,
         players: { '.write': member },
       },
       ...Object.fromEntries(MEMBER_NODES.map(node => [node, { '.write': member }])),

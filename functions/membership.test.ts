@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { STATUS, roleFor, memberList, applyAction, newMember, withLeagueEntry, rolesOf, leagueIdFor, type LeagueEntry, type Member } from './membership.ts'
+import { STATUS, roleFor, memberList, applyAction, treasurersOf, newMember, withLeagueEntry, rolesOf, leagueIdFor, type LeagueEntry, type Member } from './membership.ts'
 
 test("only active members have a role", () => {
   assert.equal(roleFor(STATUS.ADMIN), "Admin")
@@ -60,4 +60,16 @@ test("roles come from active members only, from a list or an object", () => {
 test("league ids are initials plus a number", () => {
   assert.equal(leagueIdFor("Minnesota Ace Frolf Bros", () => 0.5), "mafb49")
   assert.equal(leagueIdFor("", () => 0), "l0")
+})
+
+test('treasurer is held alongside a role, and only counts for active members', () => {
+  const members = [
+    { id: 'a', membershipStatus: STATUS.ADMIN, isTreasurer: true },
+    { id: 'b', membershipStatus: STATUS.MEMBER, isTreasurer: true },
+    { id: 'c', membershipStatus: STATUS.MEMBER },
+    { id: 'd', membershipStatus: STATUS.REMOVED, isTreasurer: true },
+  ]
+  assert.deepEqual(treasurersOf(members), { a: true, b: true })
+  assert.deepEqual(applyAction(members[2], 'makeTreasurer'), { id: 'c', membershipStatus: STATUS.MEMBER, isTreasurer: true })
+  for (const action of ['kick', 'ban', 'deny']) assert.equal(applyAction(members[1], action)?.isTreasurer, false)
 })

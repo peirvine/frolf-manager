@@ -7,6 +7,7 @@ import { useAuthState } from "react-firebase-hooks/auth";
 import Nav from './components/nav/nav'
 import Home from './components/home/home'
 import Footer from './components/footer/footer';
+import ReminderNotice from './components/treasury/reminderNotice';
 import { LeagueProvider } from './context/leagueContext';
 import { useLocation, Outlet } from "react-router-dom";
 
@@ -47,6 +48,7 @@ function App() {
           </main>
         )}
         <Footer />
+        <ReminderNotice />
       </div>
       </LeagueProvider>
     </ThemeProvider>

@@ -18,7 +18,7 @@ import { getDatabase, connectDatabaseEmulator, ref, set, child, get, update, pus
 import { getFunctions, httpsCallable, connectFunctionsEmulator } from "firebase/functions";
 import { initializeAppCheck, ReCaptchaEnterpriseProvider } from "firebase/app-check";
 import type {
-  AdminLeague, AppUser, BillingStatus, DoinkExpense, DoinkPlayer, EloGraphEntry, EloHistories, EloMap, EloStats,
+  AdminLeague, AppUser, BillingStatus, Credit, DoinkExpense, DoinkPayment, DoinkPlayer, Fee, EloGraphEntry, EloHistories, EloMap, EloStats,
   EloTrackingRecord, FeedbackItem, FeedbackKind, FunctionResult, FutureRound, FutureRoundCard, HandicapList, KeyedResult,
   LeagueHistoryEntry, LeagueInfo, LeagueMember, LeagueNames, ListedUser, ParsedCard, PlanId, PrettyElo, Result,
   ScorecardMap, ScorecardsBySeason, SiteSettings, StoredCard, UDiscAliases, UserRecord,
@@ -1117,7 +1117,7 @@ const callFunction = <T = unknown>(name: string, data?: Record<string, unknown>,
     return {code: "error", message: describeError(error).message || "Something went wrong. Try again."}
   })
 
-export type MemberAction = "approve" | "promote" | "demote" | "readd" | "deny" | "kick" | "ban" | "unban" | "add"
+export type MemberAction = "approve" | "promote" | "demote" | "makeTreasurer" | "removeTreasurer" | "readd" | "deny" | "kick" | "ban" | "unban" | "add"
 
 export const joinLeague = (league: string) => callFunction('joinLeague', { league }, "You asked to join the league!")
 export const leaveLeague = (league: string) => callFunction('leaveLeague', { league }, "You left the league!")
@@ -1205,4 +1205,75 @@ export function takeRoundDoinks (league: string, taken: Record<string, number>):
     logEvent(analytics, 'The system failed to reset the round doinks', {error: error} );
     return {code: "error", message: "Could not reset the round doinks"}
   });
+}
+
+/****************** Treasury ******************/
+const saved = (work: Promise<unknown>, done: string, failure: string): Promise<Result> => work
+  .then((): Result => ({code: "success", message: done}))
+  .catch((error): Result => {
+    logEvent(analytics, failure, {error: error} );
+    return {code: "error", message: failure}
+  })
+
+export function addFee (league: string, fee: Fee): Promise<Result> {
+  if (!league) return missingLeague()
+  return saved(Promise.resolve(push(ref(getDatabase(), `${league}/treasury/fees`), fee)), "Charge added", "Could not add the charge")
+}
+
+export function deleteFee (league: string, feeId: string): Promise<Result> {
+  if (!league) return missingLeague()
+  return saved(remove(ref(getDatabase(), `${league}/treasury/fees/${feeId}`)), "Charge deleted", "Could not delete the charge")
+}
+
+// Assigns a fee to someone, or takes it off them
+export function setFeeAssigned (league: string, feeId: string, uid: string, assigned: boolean): Promise<Result> {
+  if (!league) return missingLeague()
+  return saved(set(ref(getDatabase(), `${league}/treasury/fees/${feeId}/members/${uid}`), assigned ? {assigned: true} : null), "Charge updated", "Could not update the charge")
+}
+
+// `paidAt` null marks it unpaid again
+export function setFeePaid (league: string, feeId: string, uid: string, paidAt: string | null): Promise<Result> {
+  if (!league) return missingLeague()
+  return saved(set(ref(getDatabase(), `${league}/treasury/fees/${feeId}/members/${uid}/paidAt`), paidAt), "Payment saved", "Could not save the payment")
+}
+
+// One charge for everyone's doinks. Written together, so it can't exist without coming off their doink balances.
+// Flags people to be shown a payment reminder
+export function sendReminders (league: string, uids: string[]): Promise<Result> {
+  if (!league) return missingLeague()
+  const sentAt = new Date().toISOString()
+  return saved(update(ref(getDatabase(), `${league}/treasury/reminders`), Object.fromEntries(uids.map(uid => [uid, sentAt]))), uids.length === 1 ? "Reminder sent" : `${uids.length} reminders sent`, "Could not send the reminder")
+}
+
+export function dismissReminder (league: string, uid: string): Promise<Result> {
+  if (!league) return missingLeague()
+  return saved(remove(ref(getDatabase(), `${league}/treasury/reminders/${uid}`)), "Reminder dismissed", "Could not dismiss the reminder")
+}
+
+export function addDoinkCharge (league: string, amounts: Record<string, number>, fee: Fee): Promise<Result> {
+  if (!league) return missingLeague()
+  const db = getDatabase()
+  const id = push(ref(db, `${league}/treasury/fees`)).key
+  return saved(update(ref(db, league), {[`treasury/fees/${id}`]: fee, [`doinkfund/charged/${id}`]: amounts}), "Charge added", "Could not add the charge")
+}
+
+export function deleteDoinkPayment (league: string, paymentId: string): Promise<Result> {
+  if (!league) return missingLeague()
+  return saved(remove(ref(getDatabase(), `${league}/doinkfund/payments/${paymentId}`)), "Payment removed", "Could not remove the payment")
+}
+
+export function addCredit (league: string, credit: Credit): Promise<Result> {
+  if (!league) return missingLeague()
+  return saved(Promise.resolve(push(ref(getDatabase(), `${league}/treasury/credits`), credit)), "Added", "Could not add what's owed")
+}
+
+export function deleteCredit (league: string, creditId: string): Promise<Result> {
+  if (!league) return missingLeague()
+  return saved(remove(ref(getDatabase(), `${league}/treasury/credits/${creditId}`)), "Removed", "Could not remove it")
+}
+
+// `paidAt` null marks it as still owed
+export function setCreditPaid (league: string, creditId: string, paidAt: string | null): Promise<Result> {
+  if (!league) return missingLeague()
+  return saved(set(ref(getDatabase(), `${league}/treasury/credits/${creditId}/paidAt`), paidAt), "Payout saved", "Could not save the payout")
 }

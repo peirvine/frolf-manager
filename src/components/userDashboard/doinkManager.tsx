@@ -10,7 +10,8 @@ import type { DoinkExpense, DoinkPlayer } from '../../types'
 import { getLeagueSettings, updateDoinkSettings, addDoinkExpense, getDoinkExpenses, initDoinkFund, updateLeagueSettings, resetDoinkFund, deleteDoinkExpense, editDoinkExpense, getDoinkSettings, getDoinkFundPlayers } from '../../firebase'
 import DoinkUser from '../doink/doinkUser'
 
-export default function DoinkManager(props: { league: string }) {
+// `canEnable` is false for a treasurer who isn't an admin: turning the fund on changes the league's settings
+export default function DoinkManager(props: { league: string; canEnable?: boolean }) {
   const [doinkEnabled, setDoinkEnabled] = useState(false)
   const [maxDoink, setMaxDoink] = useState<number | string>(50)
   const [alertOpen, setAlertOpen] = useState(false)
@@ -281,7 +282,7 @@ export default function DoinkManager(props: { league: string }) {
           <section className="manageCard dangerCard">
             <div>
               <h3>Reset Doink Fund</h3>
-              <p>Is the season over? Reset your doink fund here. This action cannot be undone.</p>
+              <p>Is the season over? Reset your doink fund here. This also clears its expenses and collected payments, and cannot be undone.</p>
             </div>
             <Button variant="outlined" color="error" onClick={() => handleLeagueDoinkReset()}>Reset Doink Balance</Button>
           </section>
@@ -298,7 +299,9 @@ export default function DoinkManager(props: { league: string }) {
             <h4>What do we do with the Doink Fund?</h4>
             <p>Funds will go to the Couples BBQ first, then to a slush fund to pay for Pay-To-Play courses and potentially beer. Players will settle up their current balances before the Couples Tournament and before the end of the season.</p>
           </div>
-          <Button variant="contained" size="large" onClick={() => enableDoinkFund()}>Enable Doink Fund</Button>
+          {props.canEnable === false
+            ? <p>A league admin can turn the doink fund on.</p>
+            : <Button variant="contained" size="large" onClick={() => enableDoinkFund()}>Enable Doink Fund</Button>}
         </section>
       )}
       <Dialog

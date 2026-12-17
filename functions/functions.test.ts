@@ -265,3 +265,15 @@ test('feedback: signed-in people send it, only site admins delete it', async () 
   await run(site.deleteFeedback, OWNER, { id })
   assert.equal(await read('feedback'), null)
 })
+
+test('only an admin makes a treasurer, and removal takes the role away', async () => {
+  await rejects(run(league.setMemberStatus, BOB, { league: 'lg', memberId: BOB, action: 'makeTreasurer' }), 'permission-denied')
+  await rejects(run(league.setMemberStatus, ALICE, { league: 'lg', memberId: DAVE, action: 'makeTreasurer' }), 'failed-precondition')
+
+  await run(league.setMemberStatus, ALICE, { league: 'lg', memberId: BOB, action: 'makeTreasurer' })
+  assert.deepEqual(await read('lg/treasurers'), { [BOB]: true })
+  assert.equal((await playerWith(BOB)).membershipStatus, 'Member')
+
+  await run(league.setMemberStatus, ALICE, { league: 'lg', memberId: BOB, action: 'kick' })
+  assert.equal(await read('lg/treasurers'), null)
+})

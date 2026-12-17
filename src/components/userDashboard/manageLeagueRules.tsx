@@ -4,8 +4,10 @@ import { Button, TextField, Snackbar, Alert, IconButton } from "@mui/material";
 import { Close } from "@mui/icons-material";
 import type { AlertColor } from "@mui/material";
 import type { Result } from "../../types";
+import useConfirm from '../confirmDialog/useConfirm'
 
 export default function ManageLeagueRules ( props: { league: string } ) {
+  const { confirm, confirmDialog } = useConfirm()
   const [rules, setRules] = useState<Record<string, string>>({})
   const [newRule, setNewRule] = useState('')
   // The rule being edited: its key and the draft text
@@ -44,8 +46,8 @@ export default function ManageLeagueRules ( props: { league: string } ) {
     });
   }
 
-  const handleDeleteRule = (key: string) => {
-    if (!window.confirm("Delete this rule?")) return
+  const handleDeleteRule = async (key: string) => {
+    if (!await confirm({ title: "Delete this rule?", confirmLabel: "Delete", destructive: true })) return
     deleteLeagueRule(props.league, key).then(afterChange);
   }
 
@@ -121,6 +123,7 @@ export default function ManageLeagueRules ( props: { league: string } ) {
           {alertMessage}
         </Alert>
       </Snackbar>
+      {confirmDialog}
     </div>
   )
 }

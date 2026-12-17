@@ -48,6 +48,7 @@ export type MembershipStatus =
 export interface UserLeagueEntry {
   id: string
   isAdmin?: boolean
+  isTreasurer?: boolean
   membershipStatus: MembershipStatus
 }
 
@@ -69,6 +70,7 @@ export interface LeagueMember {
   id: string
   name?: string
   isAdmin?: boolean
+  isTreasurer?: boolean
   membershipStatus?: MembershipStatus
   uDiscDisplayName?: string
   // Saved by a league admin
@@ -397,4 +399,43 @@ export interface AdminLeague {
   name: string
   info: LeagueInfo
   members: LeagueMember[]
+}
+
+/****************** Treasury ******************/
+// Someone a fee has been assigned to
+export interface FeeMember {
+  assigned: true
+  // What this person owes, on a charge where it differs from player to player (a doink collection)
+  amount?: number
+  // When it was marked paid; missing while it's still owed
+  paidAt?: string
+}
+
+// League dues, or an extra charge such as a tournament entry, at <league>/treasury/fees/<id>
+export interface Fee {
+  name: string
+  // Per player; missing when each member has their own amount
+  amount?: number
+  season: string | number
+  createdAt: string
+  members?: Record<string, FeeMember>
+}
+
+// Money recorded directly against a player's doinks, at <league>/doinkfund/payments/<id>
+export interface DoinkPayment {
+  // The doink fund player's key
+  player: string
+  amount: number
+  paidAt: string
+}
+
+// Money the league owes a player (winnings, a reimbursement), at <league>/treasury/credits/<id>
+export interface Credit {
+  player: string
+  name: string
+  amount: number
+  season: string | number
+  createdAt: string
+  // When it was paid out; missing while it's still owed
+  paidAt?: string
 }

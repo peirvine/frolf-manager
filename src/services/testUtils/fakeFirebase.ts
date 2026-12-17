@@ -190,3 +190,28 @@ export const takeRoundDoinks = (league: string, taken: Record<string, number>) =
     [key, taken[key] ? { ...player, roundDoinks: (player.roundDoinks || 0) - taken[key] } : player]
   ))))
 }
+
+/****************** Treasury ******************/
+export const addFee = (league: string, fee: unknown) => writeResult('addFee', `${league}/treasury/fees/fee${nextId++}`, fee)
+export const deleteFee = (league: string, feeId: string) => writeResult('deleteFee', `${league}/treasury/fees/${feeId}`, null)
+export const setFeeAssigned = (league: string, feeId: string, uid: string, assigned: boolean) => (
+  writeResult('setFeeAssigned', `${league}/treasury/fees/${feeId}/members/${uid}`, assigned ? { assigned: true } : null)
+)
+export const setFeePaid = (league: string, feeId: string, uid: string, paidAt: string | null) => (
+  writeResult('setFeePaid', `${league}/treasury/fees/${feeId}/members/${uid}/paidAt`, paidAt)
+)
+export const addDoinkCharge = (league: string, amounts: Record<string, number>, fee: unknown) => {
+  const id = `fee${nextId++}`
+  writeResult('addDoinkCharge', `${league}/doinkfund/charged/${id}`, amounts)
+  return writeResult('addDoinkCharge', `${league}/treasury/fees/${id}`, fee)
+}
+export const deleteDoinkPayment = (league: string, paymentId: string) => writeResult('deleteDoinkPayment', `${league}/doinkfund/payments/${paymentId}`, null)
+export const sendReminders = (league: string, uids: string[]) => (
+  uids.map(uid => writeResult('sendReminders', `${league}/treasury/reminders/${uid}`, '2026-06-01T00:00:00.000Z'))[0]
+)
+export const dismissReminder = (league: string, uid: string) => writeResult('dismissReminder', `${league}/treasury/reminders/${uid}`, null)
+export const addCredit = (league: string, credit: unknown) => writeResult('addCredit', `${league}/treasury/credits/credit${nextId++}`, credit)
+export const deleteCredit = (league: string, creditId: string) => writeResult('deleteCredit', `${league}/treasury/credits/${creditId}`, null)
+export const setCreditPaid = (league: string, creditId: string, paidAt: string | null) => (
+  writeResult('setCreditPaid', `${league}/treasury/credits/${creditId}/paidAt`, paidAt)
+)

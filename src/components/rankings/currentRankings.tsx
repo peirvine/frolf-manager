@@ -38,10 +38,12 @@ import LeagueGate from '../../context/LeagueGate'
 import type { EloMap } from '../../types'
 
 import './rankings.scss'
+import useConfirm from '../confirmDialog/useConfirm'
 // import { calculateElo, resetCurrentElo } from '../../services/eloService';
 // import { mockCard } from '../../services/mockData';
 
 export default function CurrentRankings () {
+  const { notify, confirmDialog } = useConfirm()
   const { leagueId: league, members: leagueMembers } = useLeague()
   const { value: rankings } = useCurrentElo()
   const { value: deltas } = useEloDeltas()
@@ -85,7 +87,7 @@ export default function CurrentRankings () {
     };
     try {
       if (!navigator.canShare(data)) {
-        alert("Can't share, this is an error with the site sorry.");
+        notify("Can't share", "This is an error with the site, sorry.");
       }
       await navigator.share(data);
     } catch (err) {
@@ -214,6 +216,7 @@ export default function CurrentRankings () {
         <p>The ELO ranking system is widely regarded as a fair and accurate way to rank players or teams, as it takes into account not only wins and losses, but also the strength of the opponents faced and the margin of victory or defeat. It is also relatively simple to understand and implement, which makes it appealing for use in a wide range of contexts.</p>
       </div>
       </LeagueGate>
+      {confirmDialog}
     </div>
   )
 }

@@ -209,3 +209,31 @@ test('feedback is read by site admins only and never written from the browser', 
   await assertFails(as(CAROL).ref('feedback/x').set({ message: 'hi' }))
   await assertFails(as(OWNER).ref('feedback/x').set({ message: 'hi' }))
 })
+
+test('money: treasurers and admins write it, other members only read it', async () => {
+  const TINA = 'tina1'
+  await env.withSecurityRulesDisabled(async (context) => {
+    await context.database().ref('lg').update({ [`memberRoles/${TINA}`]: 'Member', [`treasurers/${TINA}`]: true })
+  })
+  const payment = { player: '0', amount: 5, paidAt: '2026-06-01' }
+  const tina = as(TINA)
+  for (const db of [tina, as(ALICE), as(OWNER)]) {
+    await assertSucceeds(db.ref('lg/treasury/fees/f1').set({ name: 'Dues', amount: 20 }))
+    await assertSucceeds(db.ref('lg/doinkfund/payments/p1').set(payment))
+    await assertSucceeds(db.ref('lg/doinkfund/maxDoink').set(40))
+  }
+  const bob = as(BOB)
+  await assertSucceeds(bob.ref('lg/treasury').get())
+  await assertFails(bob.ref('lg/treasury/fees/f1/members/bob1/paidAt').set('2026-06-01'))
+  await assertFails(bob.ref('lg/doinkfund/payments/p2').set(payment))
+  await assertFails(as(CAROL).ref('lg/treasury').get())
+  await assertFails(as(ADMIN2).ref('lg/treasury/fees/f2').set({ name: 'x' }))
+  // A reminder can be dismissed by the person it's for, but not created or changed by them
+  await assertSucceeds(tina.ref(`lg/treasury/reminders/${BOB}`).set('2026-06-01'))
+  await assertFails(bob.ref(`lg/treasury/reminders/${BOB}`).set('2026-07-01'))
+  await assertSucceeds(bob.ref(`lg/treasury/reminders/${BOB}`).remove())
+  await assertFails(bob.ref(`lg/treasury/reminders/someoneElse`).set('x'))
+  // Nobody can make themselves treasurer, and the role doesn't make someone an admin
+  await assertFails(bob.ref(`lg/treasurers/${BOB}`).set(true))
+  await assertFails(tina.ref('lg/info/blurb').set('hi'))
+})
