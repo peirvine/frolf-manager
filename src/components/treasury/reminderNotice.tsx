@@ -1,5 +1,4 @@
 import { Alert, Button, Stack } from '@mui/material'
-import { Link } from 'react-router-dom'
 
 import { dismissReminder } from '../../firebase'
 import { useLeague } from '../../context/leagueContext'
