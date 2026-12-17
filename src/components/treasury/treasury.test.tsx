@@ -40,6 +40,19 @@ test("is only shown to treasurers and admins", () => {
   expect(screen.queryByText("MAFTB Treasury")).not.toBeInTheDocument()
 })
 
+test("is locked, with no reminders, on a plan without it", async () => {
+  jest.mocked(useFeatures).mockReturnValue({ billingEnabled: true, plan: "free", has: () => false })
+  show()
+  expect(await screen.findByText(/The treasury is part of the Plus plan/)).toBeInTheDocument()
+  expect(screen.queryByRole("tab")).not.toBeInTheDocument()
+
+  db.write("maftb/treasury/fees/f1", { name: "Dues", amount: 20, season: "Season 1", createdAt: "2026-05-01", members: { uid0: { assigned: true } } })
+  db.write("maftb/treasury/reminders/uid0", "2026-06-01")
+  jest.mocked(useLeague).mockReturnValue({ user: { uid: "uid0" }, activeLeagues: [{ id: "maftb" }], leagueNames: { maftb: "MAFTB" } } as unknown as ReturnType<typeof useLeague>)
+  render(<ReminderNotice />)
+  expect(screen.queryByText(/Reminder from MAFTB/)).not.toBeInTheDocument()
+})
+
 test("charges the picked players and tracks who has paid", async () => {
   show()
   fireEvent.click(screen.getByRole("tab", { name: "dues & fees" }))

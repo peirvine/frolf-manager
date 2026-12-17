@@ -2,16 +2,18 @@ import { Alert, Button, Stack } from '@mui/material'
 
 import { dismissReminder } from '../../firebase'
 import { useLeague } from '../../context/leagueContext'
+import { useFeatures } from '../../context/leagueData'
 import { useLive } from '../../context/liveStore'
 import { unpaidCharges } from '../../services/treasuryService'
 import type { Fee } from '../../types'
 
 function LeagueReminder ({ league, name, uid }: { league: string; name: string; uid: string }) {
+  const features = useFeatures(league)
   const reminder = useLive<string>(`${league}/treasury/reminders/${uid}`)
   const fees = useLive<Record<string, Fee>>(reminder.value ? `${league}/treasury/fees` : null)
   const charges = unpaidCharges(fees.value, uid)
   // Nothing to say once it's been paid, even if the reminder was never dismissed
-  if (!reminder.value || charges.length === 0) return null
+  if (!features.has("treasury") || !reminder.value || charges.length === 0) return null
   const total = Math.round(charges.reduce((sum, charge) => sum + charge.amount, 0) * 100) / 100
 
   return (

@@ -45,7 +45,7 @@ export default function Home () {
 const FEATURES = [
   { icon: <LeaderboardIcon />, title: "Elo rankings", text: "Every round moves your rating, weighted toward your recent form, so the leaderboard always reflects who's playing well right now." },
   { icon: <PostAddIcon />, title: "Scorecards from UDisc", text: "Paste a UDisc export and the round is scored, ranked and saved, hole by hole." },
-  { icon: <SavingsIcon />, title: "Doink fund", text: "Hit a tree, pay the fund. Track everyone's doinks and what the money goes toward." },
+  { icon: <SavingsIcon />, title: "Doink fund & treasury", text: "Hit a tree, pay the fund. Track doinks, dues, fees and payouts, and see who still owes." },
   { icon: <EmojiEventsIcon />, title: "Seasons & awards", text: "Season stats, aces, tournament results and custom awards, kept for every season." },
 ]
 

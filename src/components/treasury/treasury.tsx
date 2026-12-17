@@ -42,6 +42,16 @@ function TreasuryPage ({ leagueId, leagueName, isAdmin }: ManagedLeague & { isAd
   const owedToPlayers = Math.round(summaries.reduce((sum, player) => sum + player.owed, 0) * 100) / 100
   const locked = <LockedFeature>The doink fund is part of the Plus plan.</LockedFeature>
 
+  if (!features.has("treasury")) {
+    return (
+      <div className="manage treasury">
+        <Link to="/dashboard" className="manageBack">← Back to dashboard</Link>
+        <h1>{leagueName} Treasury</h1>
+        <LockedFeature>The treasury is part of the Plus plan. Your records are saved and will show again if you upgrade.</LockedFeature>
+      </div>
+    )
+  }
+
   return (
     <div className="manage treasury">
       <Link to="/dashboard" className="manageBack">← Back to dashboard</Link>

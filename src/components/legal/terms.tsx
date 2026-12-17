@@ -53,7 +53,7 @@ export default function Terms () {
       <section>
         <h2>Plans, billing and cancelling</h2>
         <ul>
-          <li><strong>Free and Plus.</strong> Leagues start on the Free plan. The Plus plan adds past seasons, league history, handicaps, the doink fund, hat tracking and custom league rules. What each plan includes is listed on the <Link to="/pricing">Pricing</Link> page and may change.</li>
+          <li><strong>Free and Plus.</strong> Leagues start on the Free plan. The Plus plan adds past seasons, league history, handicaps, the doink fund, hat tracking, custom league rules and league treasury tracking. Treasury tracking is a record of what is owed and paid; no money moves through the site. What each plan includes is listed on the <Link to="/pricing">Pricing</Link> page and may change.</li>
           <li><strong>Price.</strong> Plus costs $5 per month or $50 per year per league (not per player). We'll tell you before a price changes, and the change applies from your next renewal.</li>
           <li><strong>Free trial.</strong> A league's first Plus subscription starts with a 30-day free trial. A payment method is required, and unless you cancel before the trial ends you'll be charged when it does.</li>
           <li><strong>Renewal.</strong> Subscriptions renew automatically each month or year until cancelled.</li>

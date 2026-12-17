@@ -3,6 +3,13 @@
 
 
 [![Deploy to Firebase Hosting on merge](https://github.com/peirvine/frolf-manager/actions/workflows/firebase-hosting-merge.yml/badge.svg)](https://github.com/peirvine/frolf-manager/actions/workflows/firebase-hosting-merge.yml)
+## Features
+
+- League, player and season management
+- Scorecards from UDisc, Elo rankings and handicaps
+- Doink fund, awards and league history
+- League treasury tracking: dues and fees, doink collections, payouts, shareable invoices and payment reminders (Plus plan)
+
 ## Authors
 
 - Peter Irvine - [@peirvine](https://www.github.com/peirvine)
