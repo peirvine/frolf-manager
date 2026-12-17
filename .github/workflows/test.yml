@@ -16,7 +16,10 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      # The tests stand in for Firebase (src/services/testUtils/fakeFirebase.js), so no secrets are needed.
+      - run: npm ci --prefix functions
+      # Types for the app, the scripts and the Cloud Functions
+      - run: npm run typecheck
+      # The tests stand in for Firebase (src/services/testUtils/fakeFirebase.ts), so no secrets are needed.
       # CI=true makes react-scripts run once instead of watching.
       - run: npm test -- --watchAll=false
         env:

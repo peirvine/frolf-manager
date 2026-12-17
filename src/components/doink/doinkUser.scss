@@ -44,6 +44,12 @@ $player-blue-dark: #1565c0;
   background: $player-blue-dark;
 }
 
+.doinkWaiting {
+  display: block;
+  margin-top: 2px;
+  opacity: 0.7;
+}
+
 .doinkBar {
   height: 4px;
   margin-top: 6px;
