@@ -45,6 +45,7 @@
     "pretest": "node scripts/writeVersion.ts",
     "test": "react-scripts test",
     "eject": "react-scripts eject",
+    "pretypecheck": "node scripts/writeVersion.ts",
     "typecheck": "tsc --noEmit && tsc -p scripts && npm --prefix functions run typecheck",
     "emulators": "firebase emulators:start --import=./emulator-data --export-on-exit",
     "frolf": "node scripts/frolf.ts",
