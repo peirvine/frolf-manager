@@ -121,6 +121,27 @@ const SECTIONS = [
     ],
   },
   {
+    title: "League treasury",
+    questions: [
+      {
+        q: "What is league treasury tracking?",
+        a: "A place to keep track of your league's money: dues and fees and who has paid them, doink collections, and what the league owes players. It's part of the Plus plan. It only keeps records; no money moves through DGM.",
+      },
+      {
+        q: "Who can use it?",
+        a: "League admins, and any member an admin makes treasurer from Manage League, under players. Open it with the Treasury button on your Dashboard.",
+      },
+      {
+        q: "How do payment reminders work?",
+        a: "A treasurer or admin can remind players with unpaid charges. They see a small note on their next visit, which goes away when they dismiss it or are marked paid. Doinks that haven't been put on a charge aren't included.",
+      },
+      {
+        q: "Can I share an invoice?",
+        a: "Yes. In Treasury, select a player on the summary tab and choose Share Invoice. Share Overview does the same for the whole league.",
+      },
+    ],
+  },
+  {
     title: "Pricing & plans",
     questions: [
       {
@@ -129,7 +150,7 @@ const SECTIONS = [
       },
       {
         q: "What do I get with Plus?",
-        a: "Everything in Free, plus opening past seasons' rounds, league history and season-end summaries, handicaps, the doink fund, hat tracking, and your league's own rules and description. A league on Free keeps its past seasons; they're just locked until it upgrades.",
+        a: "Everything in Free, plus opening past seasons' rounds, league history and season-end summaries, handicaps, the doink fund, hat tracking, league treasury tracking, and your league's own rules and description. A league on Free keeps its past seasons; they're just locked until it upgrades.",
       },
       {
         q: "Is there a free trial?",
@@ -154,7 +175,7 @@ const SECTIONS = [
       },
       {
         q: "What can I change in Manage League?",
-        a: "League info and settings (name, blurb, icon, handicaps, off-season mode and whether you're accepting players), league history and rules, players, doinks and expenses, rounds, and the tournament host.",
+        a: "League info and settings (name, blurb, icon, handicaps, off-season mode and whether you're accepting players), league history and rules, players, doinks and expenses, rounds, and the tournament host. Money is tracked separately, under Treasury on your Dashboard.",
       },
       {
         q: "Who can create or lock a scheduled round?",

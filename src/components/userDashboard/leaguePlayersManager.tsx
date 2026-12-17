@@ -128,6 +128,12 @@ export default function LeaguePlayersManager(props: { league: string }) {
       availableActions.push(<Button key={availableActions.length} variant="contained" color="error" size="small" onClick={() => handleKickPlayer(player)}>Remove from League</Button>)
     }
 
+    if (player.membershipStatus === "Member" || player.membershipStatus === "Admin") {
+      const label = player.isTreasurer ? "Remove as Treasurer" : "Make Treasurer"
+      const action: MemberAction = player.isTreasurer ? "removeTreasurer" : "makeTreasurer"
+      availableActions.push(<Button key={availableActions.length} size="small" variant="outlined" onClick={() => handlePlayer(player, action)}>{label}</Button>)
+    }
+
     if (player.membershipStatus === REMOVED_STATUS) {
       availableActions.push(<Button key={availableActions.length} size="small" variant="contained" color="success" onClick={() => handlePlayer(player, "readd")}>Add Back to League</Button>)
     }
@@ -170,6 +176,7 @@ export default function LeaguePlayersManager(props: { league: string }) {
           ))}
           {emails[player.id] && <small>{emails[player.id]}</small>}
         </div>
+        {player.isTreasurer && <Chip size="small" label="Treasurer" color="info" />}
         <Chip size="small" label={player.membershipStatus} color={statusColor(player.membershipStatus)} variant={player.membershipStatus === "Member" ? "outlined" : "filled"} />
       </div>
       <div className="manageActions">{handleMakeActions(player)}</div>

@@ -8,6 +8,7 @@ import { isOpen, isPastDeadline, lockRound, roundCards, submitRoundCard } from '
 import type { AppUser, FutureRound, Result } from '../../types'
 
 import '../add/add.scss'
+import useConfirm from '../confirmDialog/useConfirm'
 
 const formatDeadline = (ms: number) => new Date(ms).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })
 
@@ -22,6 +23,7 @@ interface RoundCardProps {
 }
 
 function RoundCard ({ id, round, league, user, isAdmin, onResult, setBusy }: RoundCardProps) {
+  const { confirm, confirmDialog } = useConfirm()
   const [udisc, setUdisc] = useState("")
   const [handicapsApplied, setHandicapsApplied] = useState(false)
   const cards = roundCards(round)
@@ -49,7 +51,7 @@ function RoundCard ({ id, round, league, user, isAdmin, onResult, setBusy }: Rou
   }
 
   const remove = async () => {
-    if (!window.confirm(`Delete "${round.name}" and its ${cards.length} pending card(s)?`)) return
+    if (!await confirm({ title: `Delete "${round.name}"?`, message: `Its ${cards.length} pending card(s) are deleted too.`, confirmLabel: "Delete", destructive: true })) return
     onResult(await deleteFutureRound(league, id))
   }
 
@@ -103,6 +105,7 @@ function RoundCard ({ id, round, league, user, isAdmin, onResult, setBusy }: Rou
           <Button variant="outlined" color="error" onClick={remove}>Delete Round</Button>
         </div>
       )}
+      {confirmDialog}
     </section>
   )
 }

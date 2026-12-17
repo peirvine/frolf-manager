@@ -2,7 +2,7 @@ import { createRequire } from 'node:module'
 import { HttpsError, type CallableRequest } from 'firebase-functions/v2/https'
 import type { App } from 'firebase-admin/app'
 import type { Database } from 'firebase-admin/database'
-import { memberList, roleFor, rolesOf, withLeagueEntry, type LeagueEntry, type Member, type Players, type Role, type UserRecord } from './membership.ts'
+import { memberList, roleFor, rolesOf, treasurersOf, withLeagueEntry, type LeagueEntry, type Member, type Players, type Role, type UserRecord } from './membership.ts'
 import { eloSeedWrites } from './seeding.ts'
 
 const require = createRequire(import.meta.url)
@@ -78,7 +78,7 @@ export const requireLeagueAdmin = async (auth: Auth, league: unknown): Promise<s
 }
 
 // Replaces a league's players with what `change` makes of the current list of real members. Returning undefined from
-// `change` leaves the list alone. Saved as a list, and the role map the database rules use is kept in step.
+// `change` leaves the list alone. Saved as a list, and the role maps the database rules use are kept in step.
 export const changePlayers = async (league: string, change: (members: Member[]) => Member[] | undefined): Promise<{ committed: boolean; players: Member[] }> => {
   // The update can run more than once (first against a guess at the data, then the real thing), so `change` must set
   // anything it reports from scratch each time
@@ -89,7 +89,7 @@ export const changePlayers = async (league: string, change: (members: Member[]) 
     return next === undefined && current === null ? null : next
   })
   const saved = result.snapshot.val() as Players
-  if (result.committed) await db().ref(`${league}/memberRoles`).set(rolesOf(saved))
+  if (result.committed) await db().ref(league).update({ memberRoles: rolesOf(saved), treasurers: treasurersOf(saved) })
   return { committed: result.committed, players: memberList(saved) }
 }
 

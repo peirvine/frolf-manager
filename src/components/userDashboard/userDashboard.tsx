@@ -14,6 +14,7 @@ import UDiscNameDialog from '../nav/uDiscNameDialog';
 import { UDISC_ALIAS_TYPES } from '../../services/uDiscNames';
 import type { AlertColor, ChipProps } from '@mui/material';
 import type { LeagueInfo, Result, UserRecord } from '../../types';
+import useConfirm from '../confirmDialog/useConfirm'
 
 // "Disc Golf Club" -> "DG"
 
@@ -26,6 +27,7 @@ const statusColor = (status: string): ChipProps["color"] => {
 const NO_USER_DATA: Partial<UserRecord> = {}
 
 export default function UserDashboard () {
+  const { confirm, confirmDialog } = useConfirm()
   // The person's record and the league names stay up to date on their own, so joining or leaving shows straight away
   const { user, userData: liveUserData, leagueNames: leagues } = useLeague()
   const userData = liveUserData || NO_USER_DATA
@@ -97,8 +99,8 @@ export default function UserDashboard () {
     if (user) showResult(await setFavoriteLeague(user, userData.favoriteLeague === league ? null : league))
   }
 
-  const confirmLeaveLeague = (league: string) => {
-    if (window.confirm(`Leave ${leagues[league]}?`)) handleLeaveLeague(league)
+  const confirmLeaveLeague = async (league: string) => {
+    if (await confirm({ title: `Leave ${leagues[league]}?`, confirmLabel: "Leave", destructive: true })) handleLeaveLeague(league)
   }
 
   const handleChange = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -201,6 +203,16 @@ export default function UserDashboard () {
                       Manage
                     </Button>
                   )}
+                  {(x.membershipStatus === "Admin" || (x.isTreasurer && x.membershipStatus === "Member")) && (
+                    <Button
+                      variant="outlined"
+                      component={Link}
+                      to="./treasury"
+                      state={{ leagueId: x.id, leagueName: leagues[x.id] }}
+                    >
+                      Treasury
+                    </Button>
+                  )}
                   <Button
                     variant="outlined"
                     component={Link}
@@ -300,6 +312,7 @@ export default function UserDashboard () {
           </Box>
         </Fade>
       </Modal>
+      {confirmDialog}
     </div>
   )
 }

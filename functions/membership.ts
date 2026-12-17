@@ -24,6 +24,8 @@ export interface Member {
   id: string
   name?: string
   isAdmin?: boolean
+  // Handles the league's money; held alongside being a member or an admin
+  isTreasurer?: boolean
   membershipStatus?: MembershipStatus
   uDiscDisplayName?: string
   // Saved by a league admin
@@ -36,6 +38,7 @@ export interface Member {
 export interface LeagueEntry {
   id?: string
   isAdmin?: boolean
+  isTreasurer?: boolean
   membershipStatus?: MembershipStatus
 }
 
@@ -54,14 +57,16 @@ export interface UserRecord {
 export type Players = Array<Partial<Member> | null> | Record<string, Partial<Member> | null> | null | undefined
 
 // What each admin action does to a member's entry
-export const ACTIONS: Record<string, Pick<Member, "membershipStatus" | "isAdmin">> = {
+export const ACTIONS: Record<string, Pick<Member, "membershipStatus" | "isAdmin" | "isTreasurer">> = {
   approve: { membershipStatus: STATUS.MEMBER, isAdmin: false },
   promote: { membershipStatus: STATUS.ADMIN, isAdmin: true },
   demote: { membershipStatus: STATUS.MEMBER, isAdmin: false },
   readd: { membershipStatus: STATUS.MEMBER, isAdmin: false },
-  deny: { membershipStatus: STATUS.DENIED },
-  kick: { membershipStatus: STATUS.REMOVED },
-  ban: { membershipStatus: STATUS.BANNED },
+  makeTreasurer: { isTreasurer: true },
+  removeTreasurer: { isTreasurer: false },
+  deny: { membershipStatus: STATUS.DENIED, isTreasurer: false },
+  kick: { membershipStatus: STATUS.REMOVED, isTreasurer: false },
+  ban: { membershipStatus: STATUS.BANNED, isTreasurer: false },
   unban: { membershipStatus: STATUS.PENDING },
 }
 
@@ -97,6 +102,11 @@ export const withLeagueEntry = (leagues: UserRecord["leagues"] | null, league: s
 // { uid: role } for every active member, the map the database rules check
 export const rolesOf = (players: Players): Record<string, Role> => Object.fromEntries(
   memberList(players).map(member => [member.id, roleFor(member.membershipStatus)]).filter((entry): entry is [string, Role] => Boolean(entry[1]))
+)
+
+// { uid: true } for active members who are treasurers, the other map the database rules check
+export const treasurersOf = (players: Players): Record<string, true> => Object.fromEntries(
+  memberList(players).filter(member => member.isTreasurer && roleFor(member.membershipStatus)).map(member => [member.id, true as const])
 )
 
 // A league id from its name: the first letters of each word plus a number, as the app has always made them

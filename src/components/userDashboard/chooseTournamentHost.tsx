@@ -1,4 +1,4 @@
-import { Button } from '@mui/material'
+import { Button, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, TextField } from '@mui/material'
 import { getCurrentElo, getLeagueSettings } from '../../firebase'
 import { useEffect, useState } from 'react'
 import type { EloMap, LeagueInfo } from '../../types'
@@ -7,6 +7,8 @@ export default function ChooseTournamentHost(props: { league: string }) {
   const leagueID = props.league
   const [settings, setSettings] = useState<Partial<LeagueInfo>>({})
   const [elo, setElo] = useState<EloMap | null>(null)
+  const [choosing, setChoosing] = useState(false)
+  const [playerToRemove, setPlayerToRemove] = useState("")
 
   useEffect(() => {
     async function fetchLeagueSettings() {
@@ -47,12 +49,8 @@ export default function ChooseTournamentHost(props: { league: string }) {
       return
     }
     let updatedElo = { ...elo }
-    const playerToRemove = prompt('Enter the name of the player to remove from the rankings:')
-    if (playerToRemove && elo[playerToRemove]) {
-      delete updatedElo[playerToRemove]
-    } else {
-      console.error('Invalid player name or player does not exist in the rankings.')
-    }
+    if (playerToRemove) delete updatedElo[playerToRemove]
+    setChoosing(false)
     // The host selection result was only ever logged; nothing consumes it yet
   }
 
@@ -69,11 +67,23 @@ export default function ChooseTournamentHost(props: { league: string }) {
           </ol>
         )}
         <div className="manageActions" style={{ marginTop: 16 }}>
-          <Button variant="contained" color="primary" onClick={() => selectHost()}>
+          <Button variant="contained" color="primary" onClick={() => { setPlayerToRemove(""); setChoosing(true) }}>
             Choose a Host
           </Button>
         </div>
       </section>
+      <Dialog open={choosing} onClose={() => setChoosing(false)} fullWidth maxWidth="xs">
+        <DialogTitle>Remove a player from the rankings</DialogTitle>
+        <DialogContent>
+          <TextField select fullWidth margin="dense" label="Player" value={playerToRemove} onChange={(e) => setPlayerToRemove(e.target.value)}>
+            {Object.keys(elo || {}).map(player => <MenuItem key={player} value={player}>{player}</MenuItem>)}
+          </TextField>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setChoosing(false)}>Cancel</Button>
+          <Button variant="contained" onClick={selectHost}>OK</Button>
+        </DialogActions>
+      </Dialog>
     </div>
   )
 }

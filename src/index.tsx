@@ -12,6 +12,7 @@ import Admin from './components/admin/admin'
 import Doink from './components/doink/doink'
 import UserDashboard from './components/userDashboard/userDashboard'
 import ManageLeague from './components/userDashboard/manageLeague';
+import Treasury from './components/treasury/treasury';
 import EditRound from './components/userDashboard/editRound'
 import SimulateRound from './components/userDashboard/simulateRound/simulateRound';
 import AboutDGM from './components/about/aboutDGM/aboutDGM';
@@ -106,6 +107,10 @@ const router = createBrowserRouter([
       {
         path: "/dashboard/manageLeague",
         element: <ManageLeague />,
+      },
+      {
+        path: "/dashboard/treasury",
+        element: <Treasury />,
       },
       {
         path: "/dashboard/manageLeague/editRound",

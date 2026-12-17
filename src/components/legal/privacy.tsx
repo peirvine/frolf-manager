@@ -25,7 +25,7 @@ export default function Privacy () {
         <ul>
           <li><strong>Account information</strong> from your Google sign-in: your name, email address and a Google account id. We don't see your Google password.</li>
           <li><strong>Your UDisc display name</strong> and any alternate names you or a league admin save, used to match your rounds to you.</li>
-          <li><strong>League information:</strong> the leagues you belong to and your role in them, and the scorecards, scores, ratings, handicaps, hat counts and doink fund balances for those leagues.</li>
+          <li><strong>League information:</strong> the leagues you belong to and your role in them, and the scorecards, scores, ratings, handicaps, hat counts, doink fund balances and treasury records (dues, fees, payouts and payment reminders) for those leagues.</li>
           {billing && (
             <li><strong>Billing information</strong> for leagues with a paid plan: the plan, subscription status and renewal dates, and an id linking the league to its customer record at Stripe. Card numbers are entered on Stripe's pages and are never stored by us.</li>
           )}

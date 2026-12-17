@@ -1,11 +1,13 @@
 import { onCall, HttpsError } from 'firebase-functions/v2/https'
-import { STATUS, applyAction, newMember, leagueIdFor, type LeagueEntry, type Member, type UDiscAliases } from './membership.ts'
+import { STATUS, applyAction, roleFor, newMember, leagueIdFor, type LeagueEntry, type Member, type UDiscAliases } from './membership.ts'
 import { db, read, requireSignIn, requireText, allUsers, findUser, requireLeague, requireLeagueAdmin, changePlayers, setUserLeague, isSiteAdmin, seedLeagueElo, type Data, type KeyedUser } from './access.ts'
 
 // League and membership changes. The browser can't change who is in a league or what they may do, so every one of
 // these goes through here and checks who is asking.
 
-const entryFor = (member: Member): Omit<LeagueEntry, "id"> => ({ isAdmin: Boolean(member.isAdmin), membershipStatus: member.membershipStatus })
+const entryFor = (member: Member): Omit<LeagueEntry, "id"> => ({
+  isAdmin: Boolean(member.isAdmin), membershipStatus: member.membershipStatus, ...(member.isTreasurer ? { isTreasurer: true } : {}),
+})
 
 // A league's settings, as far as these functions read them
 interface LeagueInfo {
@@ -52,7 +54,7 @@ export const leaveLeague = onCall<Data>(async ({ auth, data }) => {
   return { ok: true }
 })
 
-// Admin actions on a member: approve, promote, demote, readd, deny, kick, ban, unban, and add (a person not in the
+// Admin actions on a member: approve, promote, demote, makeTreasurer, removeTreasurer, readd, deny, kick, ban, unban, and add (a person not in the
 // league yet, who becomes a member straight away)
 export const setMemberStatus = onCall<Data>(async ({ auth, data }) => {
   const league = await requireLeagueAdmin(auth, data?.league)
@@ -75,6 +77,7 @@ export const setMemberStatus = onCall<Data>(async ({ auth, data }) => {
       return [...members, added]
     }
     if (!existing) { problem = 'That person is not in the league.'; return undefined }
+    if (action === 'makeTreasurer' && !roleFor(existing.membershipStatus)) { problem = 'Only active members can be treasurer.'; return undefined }
     const changed = applyAction(existing, action)
     if (!changed) { problem = 'Unknown action.'; return undefined }
     updated = changed

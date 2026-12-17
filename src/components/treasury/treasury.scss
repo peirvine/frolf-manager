@@ -1,0 +1,244 @@
+@import "../../globalStyles.scss";
+
+.treasury {
+  .treasuryTotals {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 16px;
+
+    .manageCard {
+      flex: 1 1 200px;
+      margin-bottom: 0;
+    }
+
+    span {
+      display: block;
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      opacity: 0.7;
+    }
+
+    strong {
+      font-size: 1.8rem;
+      color: $navy;
+    }
+  }
+
+  .summaryTable {
+    th, td {
+      padding: 12px 8px;
+    }
+
+    thead th {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: $navy;
+      border-bottom: 2px solid rgba($navy, 0.15);
+    }
+
+    tbody tr {
+      cursor: pointer;
+    }
+
+    td {
+      white-space: nowrap;
+    }
+
+    .playerLink {
+      padding: 0;
+      border: 0;
+      background: none;
+      font: inherit;
+      font-weight: 600;
+      text-align: left;
+      color: $navy;
+      cursor: pointer;
+      overflow-wrap: anywhere;
+    }
+  }
+
+  .summaryKey {
+    display: block;
+    margin-top: 12px;
+    opacity: 0.7;
+  }
+
+  .amountField {
+    width: 140px;
+  }
+
+  .addPlayerField {
+    min-width: 200px;
+  }
+}
+
+// The summary's amounts, in the table and in a player's details (which opens outside .treasury)
+.treasury, .playerDetails {
+  .owes {
+    color: #c62828;
+    font-weight: bold;
+  }
+
+  .gets {
+    color: #2e7d32;
+    font-weight: bold;
+  }
+
+  .even {
+    opacity: 0.6;
+  }
+}
+
+.treasury, .playerDetails {
+  .shareCapture {
+    background: #fff;
+    padding: 8px;
+  }
+
+  .captureTitle {
+    margin: 0 0 8px;
+    font-weight: bold;
+    color: $navy;
+
+    small {
+      display: block;
+      font-weight: normal;
+      color: rgba(0, 0, 0, 0.6);
+    }
+  }
+}
+
+.playerDetails {
+  .detailNet {
+    margin: 0;
+    font-size: 1.6rem;
+
+    small {
+      display: block;
+      font-size: 0.85rem;
+      font-weight: normal;
+      color: rgba(0, 0, 0, 0.6);
+    }
+  }
+
+  h4 {
+    margin: 16px 0 4px;
+  }
+
+  .detailLines {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+
+    li {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 6px 0;
+      border-top: 1px solid rgba(128, 128, 128, 0.2);
+    }
+
+    li > span:last-child {
+      text-align: right;
+    }
+
+    small {
+      opacity: 0.7;
+    }
+  }
+}
+
+.treasury .checklist {
+  .checklistHeading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+  }
+
+  // One line that scrolls sideways rather than growing
+  .checklistChips {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    padding: 4px 0 12px;
+
+    > * {
+      flex-shrink: 0;
+    }
+  }
+
+  .checklistProgress {
+    margin: 4px 0;
+    opacity: 0.7;
+  }
+
+  h4 {
+    margin: 12px 0 4px;
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    opacity: 0.7;
+  }
+
+  ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  li {
+    display: flex;
+    align-items: center;
+    border-top: 1px solid rgba(128, 128, 128, 0.2);
+  }
+
+  .doinkRow {
+    flex: 1;
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 0;
+
+    em {
+      display: block;
+      font-style: normal;
+      font-size: 0.8rem;
+      opacity: 0.6;
+    }
+  }
+
+  label {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+
+    span:nth-child(2) {
+      flex: 1;
+    }
+
+    small {
+      margin-left: 8px;
+      opacity: 0.6;
+    }
+
+    em {
+      display: block;
+      font-style: normal;
+      font-size: 0.8rem;
+      opacity: 0.6;
+    }
+  }
+}
+
+.chargeForm {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding-top: 8px;
+}

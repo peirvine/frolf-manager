@@ -25,7 +25,7 @@ test("with billing on, features follow the plan", () => {
 })
 
 test("a founding league gets everything, and the plan is never offered for sale", () => {
-  for (const feature of ["pastSeasons", "leagueHistory", "doinkFund", "handicaps", "hats", "customRules"] as const) {
+  for (const feature of ["pastSeasons", "leagueHistory", "doinkFund", "handicaps", "hats", "customRules", "treasury"] as const) {
     expect(leagueHasFeature({ plan: "founding" }, feature, true)).toBe(true)
   }
   expect(PLANS.find(plan => plan.id === "founding")).toBeTruthy()

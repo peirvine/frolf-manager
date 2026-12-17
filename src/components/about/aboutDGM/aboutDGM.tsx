@@ -15,7 +15,7 @@ const FEATURES = [
   { icon: <InsightsIcon />, title: "Scores & player stats", text: "Every card, hole by hole, plus season stats like most improved and most consistent." },
   { icon: <LeaderboardIcon />, title: "League rankings", text: "An Elo system built for disc golf, weighted toward each player's recent rounds." },
   { icon: <CelebrationIcon />, title: "Round extras", text: "The doink fund for every tree you hit, custom league awards, and an award box for every ace." },
-  { icon: <AdminPanelSettingsIcon />, title: "Admin tools", text: "Edit or delete rounds, rebuild rankings, manage seasons and record league history." },
+  { icon: <AdminPanelSettingsIcon />, title: "Admin tools", text: "Edit or delete rounds, rebuild rankings, manage seasons, record league history and track the league treasury." },
 ]
 
 const STORY = [
