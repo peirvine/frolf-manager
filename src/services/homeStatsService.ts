@@ -1,6 +1,6 @@
-import { leagueHasHats, getAces } from './statsUtils';
+import { leagueHasHats } from './statsUtils';
 import { currentHandicapFor, type BuiltHandicaps } from './handicapService';
-import type { Ace, CurrentHandicapEntry, DoinkPlayer, EloMap, LeagueInfo, ScorecardMap, ScorecardsBySeason } from '../types';
+import type { Ace, CurrentHandicapEntry, DoinkPlayer, EloMap, LeagueInfo, ScorecardMap } from '../types';
 
 export interface HomeStatsInput {
   user: { uid: string }
@@ -10,7 +10,8 @@ export interface HomeStatsInput {
   elos: EloMap | null | undefined
   deltas: EloMap | null | undefined
   cards: ScorecardMap | null | undefined
-  allCards: ScorecardsBySeason | null | undefined
+  // The signed-in player's aces from every season, newest first
+  aces: Ace[]
   hatCounts: Record<string, number> | null | undefined
   doinkPlayers: Record<string, DoinkPlayer> | DoinkPlayer[] | null | undefined
   memberNames: string[]
@@ -35,7 +36,7 @@ export interface HomeStats {
 // The signed-in player's season at a glance for the home page, worked out from league data the page already holds.
 // Rounds are matched by UDisc name, like everywhere else. `cards` are this season's scorecards and `allCards` every
 // season's ({ season: { key: card } }); `elos`, `deltas`, `hatCounts`, `doinkPlayers` and `handicaps` can be missing.
-export const buildHomeStats = ({ user, uDiscName, league, settings, elos, deltas, cards, allCards, hatCounts, doinkPlayers, memberNames, handicaps }: HomeStatsInput): HomeStats => {
+export const buildHomeStats = ({ user, uDiscName, league, settings, elos, deltas, cards, aces, hatCounts, doinkPlayers, memberNames, handicaps }: HomeStatsInput): HomeStats => {
   // Ranked among league members only, the same as the rankings page
   const ranked = Object.entries(elos || {})
     .filter(([player, elo]) => memberNames.includes(player) && Number.isFinite(elo))
@@ -57,7 +58,7 @@ export const buildHomeStats = ({ user, uDiscName, league, settings, elos, deltas
     doinkFund: Boolean(settings.doinkFund),
     doinks: doinkEntry ? Number(doinkEntry.doinks) || 0 : null,
     // Every ace from every season, newest first
-    aces: uDiscName ? getAces(Object.values(allCards || {}).flatMap(season => Object.values(season || {})), [uDiscName]) : [],
+    aces: uDiscName ? aces : [],
     handicaps: Boolean(settings.handicaps),
     // { handicap (18 holes), rounds, best }, or null before their first league round
     handicap: currentHandicapFor(handicaps, uDiscName),

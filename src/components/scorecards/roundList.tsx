@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Accordion, AccordionSummary, AccordionDetails } from '@mui/material'
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore'
 import RoundScoreboard from './roundScoreboard'
@@ -50,16 +50,33 @@ export function RoundDetails ({ round, cardHandicaps }: RoundDetailsProps) {
   )
 }
 
+// A round with the key it is saved under, which a link can point at
+export type KeyedRound = StoredCard & { key?: string }
+
 export interface RoundListProps {
-  rounds: StoredCard[]
+  rounds: KeyedRound[]
+  // The saved key of a round to open and scroll to (from a link)
+  openKey?: string | null
   handicaps?: Record<string, CardHandicaps> | null
 }
 
 // Collapsed list of rounds; each round expands into the desktop table or the mobile leaderboard.
 // `rounds` is an array of scorecards already sorted the way it should be shown.
 // `handicaps` is buildHandicaps' byCard, for leagues that use handicaps.
-export default function RoundList ({ rounds, handicaps }: RoundListProps) {
+export default function RoundList ({ rounds, handicaps, openKey }: RoundListProps) {
   const [expanded, setExpanded] = useState<string | number | false>(false)
+  const opened = useRef<string | null>(null)
+
+  // The round a link points at is opened once it has loaded
+  useEffect(() => {
+    if (!openKey || opened.current === openKey) return
+    const index = rounds.findIndex(round => round.key === openKey)
+    if (index === -1) return
+    opened.current = openKey
+    const panel = rounds[index].id || index
+    setExpanded(panel)
+    setTimeout(() => document.getElementById(`round-${panel}-header`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 150)
+  }, [openKey, rounds])
 
   return (
     <>

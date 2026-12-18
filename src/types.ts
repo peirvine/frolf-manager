@@ -288,6 +288,9 @@ export interface Ace {
   course: string
   hole: string
   date: string
+  // Where the round is saved, when known (not stored with the ace itself)
+  season?: string
+  card?: string
 }
 
 export interface LeagueStats {

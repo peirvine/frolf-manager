@@ -33,6 +33,7 @@ import HandicapTable from './handicapTable'
 
 // import { getRankingsFromGoogle } from '../../services/googleSheetsService';
 import { useLeague } from '../../context/leagueContext'
+import { isActiveMember } from '../../services/members'
 import { useCurrentElo, useEloDeltas, useEloGraph, usePlayerEloHistory } from '../../context/leagueData'
 import LeagueGate from '../../context/LeagueGate'
 import type { EloMap } from '../../types'
@@ -55,7 +56,8 @@ export default function CurrentRankings () {
   const [hatDataUrl, setHatDataUrl] = useState<string | null>(null)
   const [selectedPlayer, setSelectedPlayer] = useState<string | null>(null)
   const playerEloHistoryRes = playerEloHistory || {}
-  const members = useMemo(() => leagueMembers.map(member => member.uDiscDisplayName), [leagueMembers])
+  // People removed from the league drop out of the rankings
+  const members = useMemo(() => leagueMembers.filter(isActiveMember).map(member => member.uDiscDisplayName), [leagueMembers])
   const graphData = useMemo(() => ({ eloGraph, playersInLeague: members }), [eloGraph, members])
   // const handleOpen = () => setOpen(true);
   const handleClose = () => setOpen(false);
@@ -131,13 +133,15 @@ export default function CurrentRankings () {
   const formatRankings = (passedRankings: EloMap) => {
     let maxDrop = 0;
     let playerWithMaxDrop = '';
+    // Only people still in the league are ranked (until the member list has loaded, everyone is shown)
+    const isRanked = (player: string) => members.length === 0 || members.includes(player)
     Object.entries(deltas || {}).forEach(([player, delta]) => {
-      if (delta < maxDrop) {
+      if (isRanked(player) && delta < maxDrop) {
         maxDrop = delta;
         playerWithMaxDrop = player;
       }
     });
-    let sorted = Object.entries(passedRankings).sort((a,b) => b[1]-a[1]).map(el=>el[0])
+    let sorted = Object.entries(passedRankings).filter(([player]) => isRanked(player)).sort((a,b) => b[1]-a[1]).map(el=>el[0])
     let playerRankings: ReactElement[] = []
     let qualified = true
     sorted.map((x, index) => {

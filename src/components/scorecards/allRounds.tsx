@@ -1,14 +1,14 @@
 import { useState, useMemo } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { Accordion, AccordionSummary, AccordionDetails } from '@mui/material'
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore'
 import { useLeague } from '../../context/leagueContext'
 import { useScorecards, useHandicaps, useFeatures } from '../../context/leagueData'
 import LockedFeature from '../plans/lockedFeature'
 import LeagueGate from '../../context/LeagueGate'
-import RoundList from './roundList'
+import RoundList, { type KeyedRound } from './roundList'
 import { newestRoundFirst } from '../../services/handicapService'
-import type { ScorecardMap, StoredCard } from '../../types'
+import type { ScorecardMap } from '../../types'
 
 import './scorecards.scss'
 
@@ -24,16 +24,18 @@ const getSeasonNames = (currentSeason: string | number | undefined): string[] =>
   return names
 }
 
-const sortRounds = (cards: ScorecardMap | undefined): StoredCard[] => (
+const sortRounds = (cards: ScorecardMap | undefined): KeyedRound[] => (
   Object.entries(cards || {})
-    .map(([key, value]) => ({ ...value, id: value.id || key }))
+    .map(([key, value]) => ({ ...value, id: value.id || key, key }))
     .sort(newestRoundFirst)
 )
 
 export default function AllRounds () {
   const { season: currentSeason } = useLeague()
   const { bySeason, loaded } = useScorecards()
-  const [expanded, setExpanded] = useState<string | false>(false)
+  const [params] = useSearchParams()
+  // A link to a round opens its season
+  const [expanded, setExpanded] = useState<string | false>(params.get("season") || false)
   const handicaps = useHandicaps()
   const features = useFeatures()
 
@@ -54,7 +56,7 @@ export default function AllRounds () {
               </AccordionSummary>
               <AccordionDetails>
                 {roundsBySeason[season].length > 0
-                  ? <RoundList rounds={roundsBySeason[season]} handicaps={handicaps?.byCard} />
+                  ? <RoundList rounds={roundsBySeason[season]} handicaps={handicaps?.byCard} openKey={season === params.get("season") ? params.get("round") : null} />
                   : loaded && <i>No rounds recorded this season</i>}
               </AccordionDetails>
             </Accordion>

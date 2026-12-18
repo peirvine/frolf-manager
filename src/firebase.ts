@@ -13,7 +13,6 @@ import {
   connectAuthEmulator,
   type User,
 } from "firebase/auth";
-import { getFirestore, connectFirestoreEmulator } from "firebase/firestore"
 import { getDatabase, connectDatabaseEmulator, ref, set, child, get, update, push, remove, runTransaction, onValue, type DataSnapshot, increment } from "firebase/database";
 import { getFunctions, httpsCallable, connectFunctionsEmulator } from "firebase/functions";
 import { initializeAppCheck, ReCaptchaEnterpriseProvider } from "firebase/app-check";
@@ -24,6 +23,7 @@ import type {
   ScorecardMap, ScorecardsBySeason, SiteSettings, StoredCard, UDiscAliases, UserRecord,
 } from "./types";
 import { isMember } from "./services/members";
+import { acesOnCard, type AceCard } from "./services/statsUtils";
 
 const firebaseConfig = {
   apiKey: process.env.REACT_APP_FIREBASE_API,
@@ -39,7 +39,6 @@ const firebaseConfig = {
 const app = initializeApp(firebaseConfig);
 const analytics = getAnalytics(app);
 export const auth = getAuth(app);
-const db = getFirestore(app);
 const database = getDatabase(app);
 const functions = getFunctions(app);
 
@@ -51,7 +50,6 @@ const useEmulator =
 
 if (useEmulator) {
   connectAuthEmulator(auth, "http://127.0.0.1:9099", { disableWarnings: true });
-  connectFirestoreEmulator(db, "127.0.0.1", 8080);
   connectDatabaseEmulator(database, "127.0.0.1", 9000);
   connectFunctionsEmulator(functions, "127.0.0.1", 5001);
 } else {
@@ -144,7 +142,7 @@ export async function writeScorecardToDatabase(league: string | null | undefined
   const newId = card.course + " " + card.date + " " + Math.floor(Math.random() * 100000000)
   try {
     // set() throws synchronously (not a rejected promise) on invalid data such as undefined values
-    await set(ref(db, league + '/scorecards/' + season + "/" + newId), {
+    const stored = {
       Course: card.course,
       Layout: card.layout,
       Players: card.playerArray,
@@ -158,6 +156,12 @@ export async function writeScorecardToDatabase(league: string | null | undefined
       // Only leagues with handicaps; undefined values are rejected by set()
       ...(card.handicaps ? { handicaps: card.handicaps } : {}),
       ...(card.doinks ? { doinks: card.doinks } : {})
+    }
+    // The card and the aces on it are saved together, so the league's list of aces stays in step
+    const aces = acesOnCard(stored as AceCard)
+    await update(ref(db), {
+      [league + '/scorecards/' + season + "/" + newId]: stored,
+      ...(aces.length ? { [league + '/aces/' + season + "/" + newId]: aces } : {}),
     })
     return {code: "success", message: "Scorecard added successfully.", key: newId}
   } catch (error) {
@@ -205,7 +209,11 @@ export const setSpecificScorecard = (league: string, season: string | number | u
   if (!league) return missingLeague()
   const dbRef = ref(getDatabase());
   const scorecardRef = child(dbRef, `${league}/scorecards/${season}/${scorecardId}`);
-  return set(scorecardRef, scorecard).then((): Result => {
+  const aces = acesOnCard(scorecard as AceCard)
+  return update(ref(getDatabase()), {
+    [`${league}/scorecards/${season}/${scorecardId}`]: scorecard,
+    [`${league}/aces/${season}/${scorecardId}`]: aces.length ? aces : null,
+  }).then((): Result => {
     return { code: "success", message: "Scorecard updated successfully." };
   })
   .catch((error): Result => {
@@ -218,13 +226,32 @@ export const deleteSpecificScorecard = (league: string, season: string | number 
   if (!league) return missingLeague()
   const dbRef = ref(getDatabase());
   const scorecardRef = child(dbRef, `${league}/scorecards/${season}/${scorecardId}`);
-  return remove(scorecardRef).then((): Result => {
+  return update(ref(getDatabase()), {
+    [`${league}/scorecards/${season}/${scorecardId}`]: null,
+    [`${league}/aces/${season}/${scorecardId}`]: null,
+  }).then((): Result => {
     return { code: "success", message: "Scorecard deleted successfully." };
   })
   .catch((error): Result => {
     logEvent(analytics, 'A user was unable to delete a scorecard', {error: error} );
     return { code: "error", message: "Error, card not deleted." };
   });
+}
+
+// Builds a league's list of aces from its scorecards, for leagues that were saved before the list was kept
+export async function buildAcesIndex(league: string, cards: ScorecardsBySeason | null | undefined): Promise<Result> {
+  if (!league) return missingLeague()
+  const index: Record<string, Record<string, unknown>> = {}
+  Object.entries(cards || {}).forEach(([season, seasonCards]) => Object.entries(seasonCards || {}).forEach(([key, card]) => {
+    const aces = acesOnCard(card as AceCard)
+    if (aces.length) index[season] = { ...index[season], [key]: aces }
+  }))
+  return update(ref(getDatabase()), { [`${league}/aces`]: Object.keys(index).length ? index : null, [`${league}/acesIndexed`]: true })
+    .then((): Result => ({ code: "success", message: "Aces saved." }))
+    .catch((error): Result => {
+      console.error("[buildAcesIndex] failed", { league, ...describeError(error) }, error)
+      return { code: "error", message: "Could not save the list of aces." }
+    })
 }
 
 export const getAllScorecards = (league: string): Promise<ScorecardsBySeason | undefined> => {
@@ -627,7 +654,7 @@ export function getEloGraphData(league: string, season: string | number | undefi
 
 
 // Everything a league keeps per season, under {league}/{node}/{season}
-const SEASON_NODES = ['scorecards', 'eloTracking', 'playerEloHistory', 'currentElo', 'eloDelta', 'eloGraphData', 'stats']
+const SEASON_NODES = ['scorecards', 'aces', 'eloTracking', 'playerEloHistory', 'currentElo', 'eloDelta', 'eloGraphData', 'stats']
 
 // Renames a season: copies each node's data to the new name, points the league at it, and only then deletes the old
 // copies, so a failure part way leaves the old data intact and running it again finishes the job.

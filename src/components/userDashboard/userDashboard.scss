@@ -47,6 +47,93 @@
     display: flex;
     flex-direction: column;
     gap: 12px;
+    border-left: 4px solid rgba($navy, 0.25);
+    border-radius: 0 16px 16px 0;
+
+    // Admins' leagues carry the site's gold
+    &.leagueCardAdmin {
+      border-left-color: $gold;
+    }
+  }
+
+  // My Leagues: one wide row per league, with the actions on the right
+  .leagueRows {
+    grid-template-columns: 1fr;
+    gap: 12px;
+
+    .leagueCard {
+      flex-direction: row;
+      flex-wrap: wrap;
+      align-items: center;
+      padding: 14px 16px;
+    }
+
+    .leagueCardHeader {
+      flex: 1 1 240px;
+      min-width: 0;
+    }
+
+    .leagueTiles {
+      margin-left: auto;
+    }
+
+    .leagueFavorite {
+      margin-left: 0;
+      align-self: center;
+    }
+  }
+
+  .leagueCardMeta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 10px;
+    font-size: 0.85rem;
+    color: rgba(0, 0, 0, 0.6);
+  }
+
+  // Manage, Treasury and Simulate as icon tiles
+  .leagueTiles {
+    display: flex;
+    gap: 8px;
+  }
+
+  .leagueTile {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    min-width: 76px;
+    padding: 8px 12px;
+    border: 1px solid rgba($navy, 0.15);
+    border-radius: 10px;
+    font-size: 0.8rem;
+    font-weight: 500;
+    color: $navy;
+    text-decoration: none;
+    transition: background 0.15s, border-color 0.15s;
+
+    &:hover,
+    &:focus-visible {
+      background: rgba($navy, 0.06);
+      border-color: rgba($navy, 0.35);
+    }
+  }
+
+  .leagueLeave {
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    font-size: 0.8rem;
+    color: rgba(0, 0, 0, 0.55);
+    cursor: pointer;
+
+    &:hover,
+    &:focus-visible {
+      color: #d32f2f;
+      text-decoration: underline;
+    }
   }
 
   .leagueCardHeader {
@@ -465,5 +552,74 @@
     li {
       padding: 4px 0;
     }
+  }
+}
+
+.manage {
+  .playerHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+
+    h3 {
+      margin: 0;
+    }
+  }
+
+  .pendingStrip {
+    background: rgba(237, 108, 2, 0.1);
+    border: 1px solid rgba(237, 108, 2, 0.35);
+  }
+
+  .playerAvatar.MuiAvatar-root {
+    width: 32px;
+    height: 32px;
+    font-size: 0.8rem;
+    font-weight: bold;
+    color: $gold;
+    background: $navy;
+  }
+
+  .playerTags {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .playerAdd {
+    display: flex;
+    gap: 8px;
+    margin-top: 16px;
+
+    .MuiButton-root {
+      flex: none;
+    }
+  }
+
+  .pastMembers {
+    margin-bottom: 16px;
+  }
+}
+
+.manage {
+  .playerAvatar {
+    &.avatarTone0.MuiAvatar-root { background: #1b4f72; color: #fff; }
+    &.avatarTone1.MuiAvatar-root { background: #1e7a5a; color: #fff; }
+    &.avatarTone2.MuiAvatar-root { background: #8e44ad; color: #fff; }
+    &.avatarTone3.MuiAvatar-root { background: #b9770e; color: #fff; }
+  }
+
+  .playerAvatar.MuiAvatar-root {
+    width: 38px;
+    height: 38px;
+  }
+
+  .playerTags {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  .playerManager .manageList > li {
+    padding: 12px 0;
   }
 }

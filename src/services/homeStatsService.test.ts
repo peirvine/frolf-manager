@@ -2,6 +2,7 @@ import { buildHomeStats } from './homeStatsService'
 import { loadHandicaps } from './handicapStore'
 import * as db from './testUtils/fakeFirebase'
 import { leagueData, storedCard } from './testUtils/fixtures'
+import { getAces } from './statsUtils'
 import type { DoinkPlayer, EloMap, LeagueInfo, LeagueMember, ScorecardMap, ScorecardsBySeason } from '../types'
 
 jest.mock('../firebase', () => require('./testUtils/fakeFirebase'))
@@ -44,7 +45,7 @@ const homeStats = async (uDiscName: string, league: string) => {
     elos: db.read<EloMap>(`${league}/currentElo/${season}`),
     deltas: db.read<EloMap>(`${league}/eloDelta/${season}`),
     cards: db.read<ScorecardMap>(`${league}/scorecards/${season}`),
-    allCards: db.read<ScorecardsBySeason>(`${league}/scorecards`),
+    aces: getAces(Object.values(db.read<ScorecardsBySeason>(`${league}/scorecards`) || {}).flatMap(season => Object.values(season || {})), [uDiscName]),
     hatCounts: db.read<Record<string, number>>(`${league}/hatCount`),
     doinkPlayers: db.read<Record<string, DoinkPlayer>>(`${league}/doinkfund/players`),
     memberNames: db.read<LeagueMember[]>(`${league}/players`).map(member => member.uDiscDisplayName ?? ""),

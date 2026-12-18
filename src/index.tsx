@@ -1,26 +1,7 @@
-import React from 'react';
+import React, { lazy } from 'react';
 import ReactDOM from 'react-dom/client';
 import './index.scss';
 import App from './App';
-import Add from './components/add/add'
-import FutureRounds from './components/futureRounds/futureRounds'
-import CurrentRankings from './components/rankings/currentRankings'
-import ViewScorecards from './components/scorecards/scorecards'
-import AllRounds from './components/scorecards/allRounds'
-import About from './components/about/about'
-import Admin from './components/admin/admin'
-import Doink from './components/doink/doink'
-import UserDashboard from './components/userDashboard/userDashboard'
-import ManageLeague from './components/userDashboard/manageLeague';
-import Treasury from './components/treasury/treasury';
-import EditRound from './components/userDashboard/editRound'
-import SimulateRound from './components/userDashboard/simulateRound/simulateRound';
-import AboutDGM from './components/about/aboutDGM/aboutDGM';
-import Faq from './components/faq/faq';
-import Pricing from './components/pricing/pricing';
-import Terms from './components/legal/terms';
-import Privacy from './components/legal/privacy';
-import DiscCharger from './components/discCharger/discCharger';
 import ErrorPage from './errorPage';
 import RequireAuth from './protectedRoute'
 import reportWebVitals from './reportWebVitals';
@@ -28,8 +9,28 @@ import {
   createBrowserRouter,
   RouterProvider,
 } from "react-router-dom";
-import DetailedRankings from './components/rankings/detailedRankings/detailedRankings';
 
+// Each page loads when it is first visited, so the home page doesn't download the code for all of them
+const Add = lazy(() => import('./components/add/add'))
+const FutureRounds = lazy(() => import('./components/futureRounds/futureRounds'))
+const CurrentRankings = lazy(() => import('./components/rankings/currentRankings'))
+const ViewScorecards = lazy(() => import('./components/scorecards/scorecards'))
+const AllRounds = lazy(() => import('./components/scorecards/allRounds'))
+const About = lazy(() => import('./components/about/about'))
+const Admin = lazy(() => import('./components/admin/admin'))
+const Doink = lazy(() => import('./components/doink/doink'))
+const UserDashboard = lazy(() => import('./components/userDashboard/userDashboard'))
+const ManageLeague = lazy(() => import('./components/userDashboard/manageLeague'))
+const Treasury = lazy(() => import('./components/treasury/treasury'))
+const EditRound = lazy(() => import('./components/userDashboard/editRound'))
+const SimulateRound = lazy(() => import('./components/userDashboard/simulateRound/simulateRound'))
+const AboutDGM = lazy(() => import('./components/about/aboutDGM/aboutDGM'))
+const Faq = lazy(() => import('./components/faq/faq'))
+const Pricing = lazy(() => import('./components/pricing/pricing'))
+const Terms = lazy(() => import('./components/legal/terms'))
+const Privacy = lazy(() => import('./components/legal/privacy'))
+const DiscCharger = lazy(() => import('./components/discCharger/discCharger'))
+const DetailedRankings = lazy(() => import('./components/rankings/detailedRankings/detailedRankings'))
 const root = ReactDOM.createRoot(
   document.getElementById('root') as HTMLElement
 );

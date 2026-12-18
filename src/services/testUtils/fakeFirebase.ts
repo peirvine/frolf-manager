@@ -4,6 +4,7 @@
 // returning what the real one does for missing data ({} / 'null' / "error" / ...). Values are copied on the way in
 // and out, and empty lists and objects aren't kept, like a real database. `fail("name")` makes that function behave as if the database call failed.
 import { isMember } from '../members'
+import { acesOnCard, type AceCard } from '../statsUtils'
 import type { StoredHandicaps } from '../../firebase'
 import type {
   DoinkPlayer, EloGraphEntry, EloHistories, EloMap, EloStats, EloTrackingRecord, KeyedResult, LeagueInfo, LeagueMember,
@@ -120,19 +121,39 @@ export const writeScorecardToDatabase = (league: string, card: ParsedCard, seaso
   if (failed('writeScorecardToDatabase')) return Promise.resolve({ code: "error", message: "Error, card not added." })
   const id = nextId++
   const key = card.course + " " + card.date + " " + id
-  write(`${league}/scorecards/${season}/${key}`, {
+  const stored = {
     Course: card.course, Layout: card.layout, Players: card.playerArray, Date: card.date, Par: card.par, id,
     dateAdded: new Date(2026, 0, id).toString(), rawUDiscCard: card.rawUDiscCard, isOffSeason: card.isOffSeason,
     handicapsApplied: Boolean(card.handicapsApplied), ...(card.handicaps ? { handicaps: card.handicaps } : {}),
     ...(card.doinks ? { doinks: card.doinks } : {}),
-  })
+  }
+  write(`${league}/scorecards/${season}/${key}`, stored)
+  const aces = acesOnCard(stored as AceCard)
+  if (aces.length) write(`${league}/aces/${season}/${key}`, aces)
   return Promise.resolve({ code: "success", message: "Scorecard added successfully.", key })
 }
 export const getScorecards = (league: string, season: Season) => readResult<ScorecardMap, ScorecardMap, undefined>('getScorecards', `${league}/scorecards/${season}`, {}, undefined)
 export const getAllScorecards = (league: string) => readResult<ScorecardsBySeason, ScorecardsBySeason, undefined>('getAllScorecards', `${league}/scorecards`, {}, undefined)
 export const getSpecificScorecard = (league: string, season: Season, id: string) => readResult<StoredCard, null, null>('getSpecificScorecard', `${league}/scorecards/${season}/${id}`, null, null)
-export const setSpecificScorecard = (league: string, season: Season, id: string, card: StoredCard) => writeResult('setSpecificScorecard', `${league}/scorecards/${season}/${id}`, card)
-export const deleteSpecificScorecard = (league: string, season: Season, id: string) => writeResult('deleteSpecificScorecard', `${league}/scorecards/${season}/${id}`, null)
+export const setSpecificScorecard = (league: string, season: Season, id: string, card: StoredCard) => {
+  const aces = acesOnCard(card as AceCard)
+  write(`${league}/aces/${season}/${id}`, aces.length ? aces : null)
+  return writeResult('setSpecificScorecard', `${league}/scorecards/${season}/${id}`, card)
+}
+export const buildAcesIndex = (league: string, cards: ScorecardsBySeason | null | undefined): Promise<Result> => {
+  const index: Record<string, Record<string, unknown>> = {}
+  Object.entries(cards || {}).forEach(([season, seasonCards]) => Object.entries(seasonCards || {}).forEach(([key, card]) => {
+    const aces = acesOnCard(card as AceCard)
+    if (aces.length) index[season] = { ...index[season], [key]: aces }
+  }))
+  write(`${league}/aces`, Object.keys(index).length ? index : null)
+  write(`${league}/acesIndexed`, true)
+  return Promise.resolve({ code: "success", message: "Aces saved." })
+}
+export const deleteSpecificScorecard = (league: string, season: Season, id: string) => {
+  write(`${league}/aces/${season}/${id}`, null)
+  return writeResult('deleteSpecificScorecard', `${league}/scorecards/${season}/${id}`, null)
+}
 export const setCardHatWinners = (league: string, season: Season, key: string, winners: string[]) => (
   writeResult('setCardHatWinners', `${league}/scorecards/${season}/${key}/hatWinners`, winners.length ? winners : null)
 )

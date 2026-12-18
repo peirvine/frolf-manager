@@ -98,6 +98,12 @@
       },
       "handicaps": {
         ".write": "auth != null && (root.child($league).child('memberRoles').child(auth.uid).exists() || root.child('siteAdmins').child(auth.uid).val() === true)"
+      },
+      "aces": {
+        ".write": "auth != null && (root.child($league).child('memberRoles').child(auth.uid).exists() || root.child('siteAdmins').child(auth.uid).val() === true)"
+      },
+      "acesIndexed": {
+        ".write": "auth != null && (root.child($league).child('memberRoles').child(auth.uid).exists() || root.child('siteAdmins').child(auth.uid).val() === true)"
       }
     }
   }
