@@ -30,6 +30,9 @@ import Hat from '../../images/hat.png'
 
 import HistoricalRankings from './historicalRankings'
 import HandicapTable from './handicapTable'
+import BagTagRankings from './bagTagRankings'
+import RankingComparison from './rankingComparison'
+import { rankingSystemOf } from '../../services/bagTagService'
 
 // import { getRankingsFromGoogle } from '../../services/googleSheetsService';
 import { useLeague } from '../../context/leagueContext'
@@ -45,7 +48,8 @@ import useConfirm from '../confirmDialog/useConfirm'
 
 export default function CurrentRankings () {
   const { notify, confirmDialog } = useConfirm()
-  const { leagueId: league, members: leagueMembers } = useLeague()
+  const { leagueId: league, members: leagueMembers, settings } = useLeague()
+  const bagTags = rankingSystemOf(settings?.rankingSystem) === 'bagTag'
   const { value: rankings } = useCurrentElo()
   const { value: deltas } = useEloDeltas()
   const { value: eloGraph } = useEloGraph()
@@ -181,8 +185,11 @@ export default function CurrentRankings () {
   return (
     <div className="currentRankings">
       <PlayerHistory player={selectedPlayer} eloGraph={eloGraph} league={league} onClose={() => setSelectedPlayer(null)} />
-      <h1>Current Rankings</h1>
+      <h1>{bagTags ? 'Bag Tags' : 'Current Rankings'}</h1>
       <LeagueGate>
+      {bagTags ? (
+        <div className="pageCard"><BagTagRankings /><RankingComparison /></div>
+      ) : (
       <div className="pageCard">
         <div ref={imageRef}>
           <TableContainer component={Paper} variant="outlined" className="rankingsTable">
@@ -212,6 +219,7 @@ export default function CurrentRankings () {
           <Button variant="contained" onClick={() => getImage()}>Share Rankings</Button>
         </div>
         <HandicapTable members={members} />
+        <RankingComparison quietWhenLocked />
         <HistoricalRankings {...graphData} />
         <h3>About our ELO Ranking System</h3>
         <p>The ELO ranking system is a widely used method for ranking players or teams in games and sports. It was originally developed by Hungarian-American physicist Arpad Elo in the 1960s to rank chess players, but has since been adapted for use in a variety of other competitive activities, including soccer, basketball, and video games.</p>
@@ -219,6 +227,7 @@ export default function CurrentRankings () {
         <p>If a player or team performs better than expected, their rating will increase, while if they perform worse than expected, their rating will decrease. The size of the rating change is determined by the difference between the actual outcome and the expected outcome, as well as the difference in ratings between the two players or teams.</p>
         <p>The ELO ranking system is widely regarded as a fair and accurate way to rank players or teams, as it takes into account not only wins and losses, but also the strength of the opponents faced and the margin of victory or defeat. It is also relatively simple to understand and implement, which makes it appealing for use in a wide range of contexts.</p>
       </div>
+      )}
       </LeagueGate>
       {confirmDialog}
     </div>

@@ -67,6 +67,17 @@
   background: rgba($navy, 0.04);
 }
 
+.simShare {
+  background: #fff;
+  padding: 8px 4px;
+  margin-bottom: 12px;
+
+  h3 {
+    margin: 0 0 8px;
+    text-align: center;
+  }
+}
+
 .simTable {
   th {
     font-size: 0.75rem;

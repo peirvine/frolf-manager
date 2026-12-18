@@ -16,6 +16,12 @@ const seed = (league = "maftb", info: Partial<LeagueInfo> = {}) => {
 const savedCards = (league = "maftb") => Object.values(db.read<ScorecardMap | undefined>(`${league}/scorecards/${SEASON}`) || {})
 
 describe("uDiscDump", () => {
+  test("doesn't mention Elo in a bag tag league", async () => {
+    seed("maftb", { rankingSystem: "bagTag" })
+    const csv = uDiscCsv({ scores: { Alice: -2, Bob: 4 } })
+    expect(await uDiscDump(csv, "maftb")).toEqual({ code: "success", message: "Card added successfully." })
+  })
+
   test("saves the card and scores it", async () => {
     seed()
     const csv = uDiscCsv({ course: "St. Paul #1", layout: "Blue [Long]", scores: { Alice: -2, Bob: 4 } })

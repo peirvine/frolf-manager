@@ -28,9 +28,10 @@ export const planLabel = (id: string): string => PLANS.find(plan => plan.id === 
 //  - doinkFund, handicaps, hats: those league features
 //  - customRules: the league's own rules and blurb on the League History page
 //  - treasury: dues, fees, doink collection, payouts, invoices and payment reminders
-export type Feature = "pastSeasons" | "leagueHistory" | "doinkFund" | "handicaps" | "hats" | "customRules" | "treasury"
+//  - rankingComparison: Elo and bag tag rankings side by side on the rankings page
+export type Feature = "pastSeasons" | "leagueHistory" | "doinkFund" | "handicaps" | "hats" | "customRules" | "treasury" | "rankingComparison"
 
-const PLUS_FEATURES: Feature[] = ["pastSeasons", "leagueHistory", "doinkFund", "handicaps", "hats", "customRules", "treasury"]
+const PLUS_FEATURES: Feature[] = ["pastSeasons", "leagueHistory", "doinkFund", "handicaps", "hats", "customRules", "treasury", "rankingComparison"]
 export const PLAN_FEATURES: Record<PlanId, Feature[]> = {
   free: [],
   plus: PLUS_FEATURES,
@@ -68,4 +69,5 @@ export const FEATURE_LABELS: Record<Feature, string> = {
   hats: "Hat tracking",
   customRules: "Your league's own rules and description",
   treasury: "League treasury tracking: dues, fees, payouts and reminders",
+  rankingComparison: "Compare Elo and bag tag rankings side by side",
 }

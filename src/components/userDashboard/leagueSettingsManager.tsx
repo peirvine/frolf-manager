@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-unused-vars */
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 import {useState, useEffect} from 'react'
-import { Button, TextField, FormControl, Grid, Paper, Snackbar, Alert, IconButton, FormControlLabel, Switch, Dialog, DialogActions, DialogTitle, DialogContent, DialogContentText, CircularProgress, Tooltip } from '@mui/material'
+import { Button, TextField, FormControl, Grid, Paper, Snackbar, Alert, IconButton, FormControlLabel, FormLabel, Radio, RadioGroup, Switch, Dialog, DialogActions, DialogTitle, DialogContent, DialogContentText, CircularProgress, Tooltip } from '@mui/material'
 import { Close, HelpOutline } from '@mui/icons-material'
 import { getLeagueSettings, updateLeagueSettings, deleteLeague } from '../../firebase'
 import { startNewSeason, nameNumberedSeason, isNumberedSeason } from '../../services/leagueService'
@@ -17,6 +17,7 @@ import ConfirmDialog from '../confirmDialog/confirmDialog'
 import type { AlertColor } from '@mui/material'
 import type { Feature } from '../../services/plans'
 import type { ManagedLeague } from './manageLeague'
+import { rankingSystemOf, type RankingSystem } from '../../services/bagTagService'
 import type { LeagueInfo, Result } from '../../types'
 
 export interface LeagueSettingsManagerProps {
@@ -38,6 +39,7 @@ export default function LeagueSettingsManager(props: LeagueSettingsManagerProps)
   const [checked, setChecked] = useState<boolean | undefined>(true)
   const [checked2, setChecked2] = useState<boolean | undefined>(true)
   const [handicaps, setHandicaps] = useState(false)
+  const [rankingSystem, setRankingSystem] = useState<RankingSystem>('elo')
   const [leagueData, setLeagueData] = useState<Partial<LeagueInfo>>({})
   const [alertOpen, setAlertOpen] = useState(false)
   const [alertMessage, setAlertMessage] = useState("")
@@ -58,6 +60,7 @@ export default function LeagueSettingsManager(props: LeagueSettingsManagerProps)
           setChecked(res.acceptingPlayers)
           setChecked2(res.isPreseason)
           setHandicaps(Boolean(res.handicaps))
+          setRankingSystem(rankingSystemOf(res.rankingSystem))
           setBlurb(res.blurb)
           setIcon(res.icon || "")
         }
@@ -74,6 +77,7 @@ export default function LeagueSettingsManager(props: LeagueSettingsManagerProps)
       leagueName: name,
       isPreseason: checked2,
       handicaps: handicaps,
+      rankingSystem: rankingSystem,
       // null removes the setting, which means initials
       icon: icon || null,
     }
@@ -195,7 +199,19 @@ export default function LeagueSettingsManager(props: LeagueSettingsManagerProps)
             <div className="manageSwitches">
               <FormControlLabel control={<Switch checked={Boolean(checked)} onChange={(event) => setChecked(event.target.checked)}/>} label="Accepting New Players" />
               <FormControlLabel control={<Switch checked={Boolean(checked2)} onChange={(event) => setChecked2(event.target.checked)}/>} label="Off-Season?" />
-              <small>Off-season rounds are added and count towards stats, but don't affect Elo.</small>
+              <small>Off-season rounds are added and count towards stats, but don't change rankings.</small>
+            </div>
+            <FormControl className="rankingModes">
+              <FormLabel id="ranking-mode-label">Ranking system</FormLabel>
+              <RadioGroup aria-labelledby="ranking-mode-label" value={rankingSystem} onChange={(event) => setRankingSystem(rankingSystemOf(event.target.value))}>
+                <FormControlLabel value="elo" control={<Radio />} label="Elo ratings" />
+                <small>Players are rated on how they score against the field in every round.</small>
+                <FormControlLabel value="bagTag" control={<Radio />} label="Bag tags" />
+                <small>Players hold numbered tags, and after each round the players on the card trade tags by finishing order.</small>
+              </RadioGroup>
+              <small>Both are always tracked, so you can switch back at any time.</small>
+            </FormControl>
+            <div className="manageSwitches">
               {canUse("handicaps") ? (
                 <>
                   <FormControlLabel control={<Switch checked={handicaps} onChange={(event) => setHandicaps(event.target.checked)}/>} label="Handicaps" />
@@ -215,7 +231,7 @@ export default function LeagueSettingsManager(props: LeagueSettingsManagerProps)
           </div>
         ) : (
           <section className="manageCard">
-            <LeagueStats league={id} />
+            <LeagueStats league={id} eloStats={rankingSystemOf(leagueData.rankingSystem) !== 'bagTag'} />
           </section>
         )}
       </div>
