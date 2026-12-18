@@ -1,10 +1,11 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { LeagueProvider } from './leagueContext'
-import { useScorecards, useHandicaps, useDoinkFund, useHatCounts, useCurrentElo } from './leagueData'
+import { useAces, useScorecards, useHandicaps, useDoinkFund, useHatCounts, useCurrentElo } from './leagueData'
 import { closeAllLive } from './liveStore'
 import { toStored, buildHandicaps } from '../services/handicapService'
 import * as db from '../services/testUtils/fakeFirebase'
 import { leagueData, storedCard } from '../services/testUtils/fixtures'
+import type { AceIndex } from '../services/statsUtils'
 import type { StoredHandicaps } from '../firebase'
 import type { LeagueInfo, ScorecardsBySeason } from '../types'
 
@@ -132,5 +133,26 @@ describe("per season data", () => {
     const { result: otherLeague } = renderData(() => useHatCounts())
     await new Promise(resolve => setTimeout(resolve, 20))
     expect(otherLeague.current.value).toBeNull()
+  })
+})
+
+describe("useAces", () => {
+  const ace = { player: "Alice", course: "Bryant", hole: "2", date: "2026-06-01 1800" }
+
+  test("reads a person's aces from the league's list, newest first", async () => {
+    seed()
+    db.write("maftb/acesIndexed", true)
+    db.write("maftb/aces", { "Season 1": { a: [ace] }, "Season 2": { b: [{ ...ace, hole: "7", date: "2026-07-01 1800" }, { ...ace, player: "Bob" }] } })
+    const { result } = renderData(() => useAces("Alice"))
+    await waitFor(() => expect(result.current.map(found => found.hole)).toEqual(["7", "2"]))
+  })
+
+  test("builds the list from the scorecards once, for a league that doesn't have one", async () => {
+    seed()
+    db.write("maftb/scorecards/Season 1/a", { Course: "Bryant", Date: "2026-06-01 1800", Players: [{ player: "Alice", holes: ["3", "1", "4"] }] })
+    const { result } = renderData(() => useAces("Alice"))
+    await waitFor(() => expect(result.current).toEqual([{ player: "Alice", course: "Bryant", hole: "2", date: "2026-06-01 1800", season: "Season 1", card: "a" }]))
+    await waitFor(() => expect(db.read("maftb/acesIndexed")).toBe(true))
+    expect(db.read<AceIndex>("maftb/aces")["Season 1"].a).toHaveLength(1)
   })
 })

@@ -1,11 +1,14 @@
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 import {useState, useEffect} from 'react'
 import { getLeagueMembers, listUsers, setMemberStatus, updateMember, syncLeagueNames } from '../../firebase'
-import { Skeleton, Button, Chip, Snackbar, Alert, Dialog, DialogActions, DialogTitle, DialogContent, DialogContentText, TextField } from '@mui/material'
+import { Switch, FormControlLabel, Skeleton, Button, Chip, Snackbar, Alert, Dialog, DialogActions, DialogTitle, DialogContent, DialogContentText, TextField, Avatar, IconButton, Menu, MenuItem, Tooltip, Autocomplete, LinearProgress, Accordion, AccordionSummary, AccordionDetails } from '@mui/material'
+import MoreVertIcon from '@mui/icons-material/MoreVert'
+import EditIcon from '@mui/icons-material/EditOutlined'
+import PersonRemoveIcon from '@mui/icons-material/PersonRemoveOutlined'
+import ExpandMoreIcon from '@mui/icons-material/ExpandMore'
 import { UDISC_ALIAS_TYPES } from '../../services/uDiscNames'
 import type { MemberAction } from '../../firebase'
 import type { ChipProps } from '@mui/material'
-import type { ReactElement } from 'react'
 import type { LeagueMember, ListedUser, Result, UDiscAliases } from '../../types'
 
 // A row on the page: a league member, or someone on the site who could be added (no membership yet)
@@ -16,6 +19,13 @@ const REMOVED_STATUS = "Removed, you may reapply"
 // Saved with this spelling, so existing leagues have it
 const DENIED_STATUS = "Memership Denied"
 const BANNED_STATUS = "Banned from the League"
+
+// Said after an action works, so it is clear something happened
+const DONE: Record<MemberAction, string> = {
+  approve: "approved", promote: "is now an admin", demote: "is no longer an admin", makeTreasurer: "is now the treasurer",
+  removeTreasurer: "is no longer the treasurer", readd: "added back", deny: "denied", kick: "removed from the league",
+  ban: "banned", unban: "ban lifted", add: "added to the league",
+}
 
 export default function LeaguePlayersManager(props: { league: string }) {
   const { league } = props
@@ -31,6 +41,12 @@ export default function LeaguePlayersManager(props: { league: string }) {
   const [ uDiscAliases, setUDiscAliases ] = useState<UDiscAliases>({})
   const [ editError, setEditError ] = useState('')
   const [ notice, setNotice ] = useState<Result | null>(null)
+  const [ editAdmin, setEditAdmin ] = useState(false)
+  const [ editTreasurer, setEditTreasurer ] = useState(false)
+  const [ saving, setSaving ] = useState(false)
+  const [ search, setSearch ] = useState('')
+  const [ addUid, setAddUid ] = useState<string | null>(null)
+  const [ pageMenu, setPageMenu ] = useState<HTMLElement | null>(null)
 
 
   // The members and the people on the site, read again after every change so the page shows what the database has
@@ -51,10 +67,20 @@ export default function LeaguePlayersManager(props: { league: string }) {
   // Every change goes through a Cloud Function, which checks the caller is a league admin and keeps the league's list,
   // the person's own account and the database rules' view of who is in the league in step
   const changeMember = async (player: Player, action: MemberAction, failure: string) => {
-    const res = await setMemberStatus(league, player.id ?? player.uid ?? "", action)
-    if (res.code === "error") setNotice({ code: "error", message: `${failure} ${res.message}` })
-    await load()
-    return res
+    setSaving(true)
+    try {
+      const res = await setMemberStatus(league, player.id ?? player.uid ?? "", action)
+      setNotice(res.code === "error"
+        ? { code: "error", message: `${failure} ${res.message}` }
+        : { code: "success", message: `${player.name}: ${DONE[action]}` })
+      await load()
+      return res
+    } catch (error) {
+      console.error("[setMemberStatus] failed", action, error)
+      setNotice({ code: "error", message: `${failure} Something went wrong. Try again.` })
+    } finally {
+      setSaving(false)
+    }
   }
 
   const handlePlayer = (player: Player, action: MemberAction) => changeMember(player, action, `${player.name}'s membership couldn't be saved.`)
@@ -86,6 +112,8 @@ export default function LeaguePlayersManager(props: { league: string }) {
     setEditedMember({ ...player, id: player.id })
     setUDiscName(player.uDiscDisplayName || '')
     setUDiscAliases(player.uDiscAliases || {})
+    setEditAdmin(player.membershipStatus === 'Admin')
+    setEditTreasurer(Boolean(player.isTreasurer))
     setEditError('')
   }
 
@@ -94,13 +122,25 @@ export default function LeaguePlayersManager(props: { league: string }) {
     if (!editedMember) return
     const name = uDiscName.trim()
     const aliases = Object.fromEntries(UDISC_ALIAS_TYPES.map(({ key }) => [key, (uDiscAliases[key] || '').trim()]))
-    const res = await updateMember(league, editedMember.id, name, aliases)
-    if (res.code === "error") {
-      setEditError(res.message)
-      return
+    // The UDisc names are only saved once there is a display name; roles can be changed without one
+    if (name !== '') {
+      const res = await updateMember(league, editedMember.id, name, aliases)
+      if (res.code === "error") {
+        setEditError(res.message)
+        return
+      }
     }
+    // Roles go through the same function as every other membership change
+    const wasAdmin = editedMember.membershipStatus === "Admin"
+    const roleChanges: MemberAction[] = []
+    if (editAdmin !== wasAdmin) roleChanges.push(editAdmin ? "promote" : "demote")
+    if (editTreasurer !== Boolean(editedMember.isTreasurer)) roleChanges.push(editTreasurer ? "makeTreasurer" : "removeTreasurer")
     setEditedMember(null)
-    await load()
+    for (const action of roleChanges) {
+      const result = await changeMember(editedMember, action, `${editedMember.name}'s role couldn't be changed.`)
+      if (result?.code === "error") return
+    }
+    if (roleChanges.length === 0) await load()
   }
 
   // The person becomes a member straight away; the function also puts the league on their own account
@@ -109,142 +149,167 @@ export default function LeaguePlayersManager(props: { league: string }) {
     await changeMember(player, "add", `${player.name} couldn't be saved to the league.`)
   }
 
-  const handleMakeActions = (player: Player) => {
-    let availableActions: ReactElement[] = []
-    if (player.membershipStatus === "Pending") {
-      availableActions.push(<Button key={availableActions.length} size="small" variant="contained" color="success" onClick={() => handlePlayer(player, "approve")}>Approve Membership</Button>)
-      availableActions.push(<Button key={availableActions.length} variant="contained" size="small" color="error" onClick={() => handlePlayer(player, "deny")}>Deny Membership</Button>)
-    }
-
-    if (player.membershipStatus === "Member") {
-      availableActions.push(<Button key={availableActions.length} size="small" variant="contained" color="info" onClick={() => handleEditPlayer(player)}>Edit User</Button>)
-      availableActions.push(<Button key={availableActions.length} size="small" variant="contained" color="success" onClick={() => handlePlayer(player, "promote")}>Promote to Admin</Button>)
-      availableActions.push(<Button key={availableActions.length} variant="contained" color="error" onClick={() => handleKickPlayer(player)}>Remove from League</Button>)
-    }
-
-    if (player.membershipStatus === "Admin") {
-      availableActions.push(<Button key={availableActions.length} size="small" variant="contained" color="info" onClick={() => handleEditPlayer(player)}>Edit User</Button>)
-      availableActions.push(<Button key={availableActions.length} size="small" variant="contained" color="error" onClick={() => handlePlayer(player, "demote")}>Remove as Admin</Button>)
-      availableActions.push(<Button key={availableActions.length} variant="contained" color="error" size="small" onClick={() => handleKickPlayer(player)}>Remove from League</Button>)
-    }
-
-    if (player.membershipStatus === "Member" || player.membershipStatus === "Admin") {
-      const label = player.isTreasurer ? "Remove as Treasurer" : "Make Treasurer"
-      const action: MemberAction = player.isTreasurer ? "removeTreasurer" : "makeTreasurer"
-      availableActions.push(<Button key={availableActions.length} size="small" variant="outlined" onClick={() => handlePlayer(player, action)}>{label}</Button>)
-    }
-
-    if (player.membershipStatus === REMOVED_STATUS) {
-      availableActions.push(<Button key={availableActions.length} size="small" variant="contained" color="success" onClick={() => handlePlayer(player, "readd")}>Add Back to League</Button>)
-    }
-
-    if (player.membershipStatus === DENIED_STATUS) {
-      availableActions.push(<Button key={availableActions.length} size="small" variant="contained" color="success" onClick={() => handlePlayer(player, "approve")}>Approve Membership</Button>)
-    }
-
-    if (player.membershipStatus === BANNED_STATUS) {
-      availableActions.push(<Button key={availableActions.length} size="small" variant="contained" color="success" onClick={() => handlePlayer(player, "unban")}>Lift Ban</Button>)
-    }
-
-    if (player.membershipStatus === undefined) {
-      availableActions.push(<Button key={availableActions.length} size="small" variant="contained" color="success" onClick={() => handleAddPlayer(player)}>Add Player</Button>)
-    }
-
-    return availableActions
+  const statusColor = (status: string | undefined): ChipProps['color'] => {
+    if (status === 'Admin') return 'success'
+    if (status === 'Pending') return 'warning'
+    if (status && status.includes('Banned')) return 'error'
+    return 'default'
   }
 
-  const statusColor = (status: string | undefined): ChipProps["color"] => {
-    if (status === "Admin") return "success"
-    if (status === "Pending") return "warning"
-    if (status && status.includes("Banned")) return "error"
-    return "default"
+  // Someone who is out of the league has one way back
+  const comeBackAction = (player: Player): { label: string, action: MemberAction } | null => {
+    if (player.membershipStatus === REMOVED_STATUS) return { label: "Add back", action: "readd" }
+    if (player.membershipStatus === DENIED_STATUS) return { label: "Approve", action: "approve" }
+    if (player.membershipStatus === BANNED_STATUS) return { label: "Lift ban", action: "unban" }
+    return null
   }
 
   const pendingMembers = members.filter(player => player.membershipStatus === "Pending")
-  const removedMembers = members.filter(player => player.membershipStatus === REMOVED_STATUS)
-  const deniedMembers = members.filter(player => player.membershipStatus === DENIED_STATUS || player.membershipStatus === BANNED_STATUS)
-  const leaguePlayers = members.filter(player => ![...pendingMembers, ...removedMembers, ...deniedMembers].includes(player))
+  const pastMembers = members.filter(player => [REMOVED_STATUS, DENIED_STATUS, BANNED_STATUS].includes(player.membershipStatus ?? ""))
+  const leaguePlayers = members.filter(player => player.membershipStatus === "Member" || player.membershipStatus === "Admin")
 
-  const renderMember = (player: LeagueMember) => (
-    <li key={player.id ?? player.name}>
-      <div className="manageListMain">
-        <div className="playerNames">
-          <strong>{player.name}</strong>
-          <small>UDisc: {player.uDiscDisplayName || <i>not set</i>}</small>
-          {UDISC_ALIAS_TYPES.filter(({ key }) => player.uDiscAliases?.[key]).map(({ key, label }) => (
-            <small key={key}>{label.replace(" name", "")}: {player.uDiscAliases?.[key]}</small>
-          ))}
-          {emails[player.id] && <small>{emails[player.id]}</small>}
-        </div>
-        {player.isTreasurer && <Chip size="small" label="Treasurer" color="info" />}
-        <Chip size="small" label={player.membershipStatus} color={statusColor(player.membershipStatus)} variant={player.membershipStatus === "Member" ? "outlined" : "filled"} />
+  const query = search.trim().toLowerCase()
+  const matchesSearch = (player: LeagueMember) => query === "" || [
+    player.name, player.uDiscDisplayName, emails[player.id], ...Object.values(player.uDiscAliases ?? {}),
+  ].some(text => text?.toLowerCase().includes(query))
+  // Admins first, then treasurers, then everyone else; by name within each
+  const rank = (player: LeagueMember) => (player.membershipStatus === "Admin" ? 0 : player.isTreasurer ? 1 : 2)
+  const shownPlayers = leaguePlayers.filter(matchesSearch).sort((a, b) => rank(a) - rank(b) || (a.name ?? "").localeCompare(b.name ?? ""))
+
+  const initials = (name: string | undefined) => (name ?? "?").split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]).join("").toUpperCase()
+
+  // The roles a person can hold. Ones they have show as pills; the rest only appear when the row is hovered or focused
+  const roles = (player: LeagueMember): { label: string, on: boolean, color: ChipProps["color"], set: MemberAction, off: MemberAction }[] => [
+    { label: "Admin", on: player.membershipStatus === "Admin", color: "success", set: "promote", off: "demote" },
+    { label: "Treasurer", on: Boolean(player.isTreasurer), color: "info", set: "makeTreasurer", off: "removeTreasurer" },
+  ]
+
+  // A steady color per person, so the list is easier to scan
+  const tone = (name: string | undefined) => (name ?? "").split("").reduce((sum, char) => sum + char.charCodeAt(0), 0) % 4
+
+  const playerNames = (player: LeagueMember) => {
+    const details = [
+      player.uDiscDisplayName ? `UDisc: ${player.uDiscDisplayName}` : "UDisc name not set",
+      ...UDISC_ALIAS_TYPES.filter(({ key }) => player.uDiscAliases?.[key]).map(({ key, label }) => `${label.replace(" name", "")}: ${player.uDiscAliases?.[key]}`),
+      emails[player.id],
+    ].filter(Boolean)
+    return (
+      <div className="playerNames">
+        <strong>{player.name}</strong>
+        <small>{details.join(" · ")}</small>
       </div>
-      <div className="manageActions">{handleMakeActions(player)}</div>
-    </li>
-  )
+    )
+  }
+
+  const toAdd = usersNotInLeague.find(user => user.uid === addUid) ?? null
 
   return (
     <div className="playerManager">
       <Snackbar open={Boolean(notice)} autoHideDuration={6000} onClose={() => setNotice(null)}>
         {notice ? <Alert severity={notice.code} onClose={() => setNotice(null)}>{notice.message}</Alert> : undefined}
       </Snackbar>
+      {saving && <LinearProgress className="playerSaving" />}
       {pendingMembers.length !== 0 && (
-        <section className="manageCard">
-          <h3>Pending Members</h3>
-          <ul className="manageList">{pendingMembers.map(renderMember)}</ul>
+        <section className="manageCard pendingStrip">
+          <h3>{pendingMembers.length === 1 ? "1 person wants to join" : `${pendingMembers.length} people want to join`}</h3>
+          <ul className="manageList">
+            {pendingMembers.map(player => (
+              <li key={player.id ?? player.name}>
+                <div className="manageListMain">{playerNames(player)}</div>
+                <div className="manageActions">
+                  <Button size="small" variant="outlined" color="error" onClick={() => handlePlayer(player, "deny")}>Deny</Button>
+                  <Button size="small" variant="contained" color="success" onClick={() => handlePlayer(player, "approve")}>Approve</Button>
+                </div>
+              </li>
+            ))}
+          </ul>
         </section>
       )}
       <section className="manageCard">
-        <h3>League Players</h3>
-        <Button size="small" variant="outlined" onClick={handleSyncNames}>Sync UDisc names from accounts</Button>
-        {leaguePlayers.length !== 0 ? (
-          <ul className="manageList">{leaguePlayers.map(renderMember)}</ul>
-        ) : members.length !== 0 ? (
-          <i>No players yet</i>
-        ) : (
+        <div className="playerHeader">
+          <h3>League Players{leaguePlayers.length !== 0 && ` (${leaguePlayers.length})`}</h3>
+          <IconButton aria-label="More player options" onClick={(e) => setPageMenu(e.currentTarget)}><MoreVertIcon /></IconButton>
+          <Menu anchorEl={pageMenu} open={Boolean(pageMenu)} onClose={() => setPageMenu(null)}>
+            <MenuItem onClick={() => { setPageMenu(null); handleSyncNames() }}>Sync UDisc names from accounts</MenuItem>
+          </Menu>
+        </div>
+        {leaguePlayers.length > 5 && (
+          <TextField
+            size="small"
+            fullWidth
+            placeholder="Search by name, UDisc name or email"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            style={{ marginBottom: 8 }}
+          />
+        )}
+        {shownPlayers.length !== 0 ? (
+          <ul className="manageList">
+            {shownPlayers.map(player => (
+              <li key={player.id ?? player.name}>
+                <div className="manageListMain">
+                  <Avatar className={`playerAvatar avatarTone${tone(player.name)}`}>{initials(player.name)}</Avatar>
+                  {playerNames(player)}
+                </div>
+                <div className="playerTags">
+                  {roles(player).filter(role => role.on).map(role => <Chip key={role.label} size="small" label={role.label} color={role.color} />)}
+                  <Tooltip title="Edit player"><IconButton size="small" aria-label={`Edit ${player.name}`} onClick={() => handleEditPlayer(player)}><EditIcon fontSize="small" /></IconButton></Tooltip>
+                  <Tooltip title="Remove from league"><IconButton size="small" color="error" aria-label={`Remove ${player.name} from the league`} onClick={() => handleKickPlayer(player)}><PersonRemoveIcon fontSize="small" /></IconButton></Tooltip>
+                </div>
+              </li>
+            ))}
+          </ul>
+        ) : members.length === 0 ? (
           <>
             <Skeleton variant="rounded" animation="wave" height={40} style={{ marginBottom: 8 }} />
             <Skeleton variant="rounded" animation="wave" height={40} style={{ marginBottom: 8 }} />
             <Skeleton variant="rounded" animation="wave" height={40} />
           </>
-        )}
-      </section>
-      {removedMembers.length !== 0 && (
-        <section className="manageCard">
-          <h3>Removed Players</h3>
-          <ul className="manageList">{removedMembers.map(renderMember)}</ul>
-        </section>
-      )}
-      {deniedMembers.length !== 0 && (
-        <section className="manageCard">
-          <h3>Denied &amp; Banned Players</h3>
-          <ul className="manageList">{deniedMembers.map(renderMember)}</ul>
-        </section>
-      )}
-      <section className="manageCard">
-        <h3>Invite Players</h3>
-        {usersNotInLeague.length !== 0 ? (
-          <ul className="manageList">
-            {usersNotInLeague.map(player => (
-              <li key={player.uid ?? player.email ?? player.name}>
-                <div className="manageListMain">
-                  <div className="playerNames">
-                    <strong>{player.name}</strong>
-                    {player.email && <small>{player.email}</small>}
-                  </div>
-                </div>
-                <div className="manageActions">{handleMakeActions(player)}</div>
-              </li>
-            ))}
-          </ul>
         ) : (
-          <i>No Members to Add</i>
+          <i>{leaguePlayers.length === 0 ? "No players yet" : "No players match that search"}</i>
         )}
+        <div className="playerAdd">
+          <Autocomplete
+            size="small"
+            fullWidth
+            options={usersNotInLeague}
+            value={toAdd}
+            onChange={(_, user) => setAddUid(user?.uid ?? null)}
+            getOptionLabel={(user) => user.email ? `${user.name} (${user.email})` : (user.name ?? "")}
+            isOptionEqualToValue={(option, value) => option.uid === value.uid}
+            noOptionsText="No one else has signed up"
+            renderInput={(params) => <TextField {...params} placeholder="Add a player: type a name or email" />}
+          />
+          <Button variant="contained" disabled={!toAdd} onClick={async () => { if (toAdd) { setAddUid(null); await handleAddPlayer(toAdd) } }}>Add</Button>
+        </div>
       </section>
+      {pastMembers.length !== 0 && (
+        <Accordion disableGutters className="pastMembers">
+          <AccordionSummary expandIcon={<ExpandMoreIcon />}>Past members ({pastMembers.length})</AccordionSummary>
+          <AccordionDetails>
+            <ul className="manageList">
+              {pastMembers.map(player => {
+                const back = comeBackAction(player)
+                return (
+                  <li key={player.id ?? player.name}>
+                    <div className="manageListMain">
+                      {playerNames(player)}
+                      <Chip size="small" label={player.membershipStatus === BANNED_STATUS ? "Banned" : player.membershipStatus === DENIED_STATUS ? "Denied" : "Removed"} color={statusColor(player.membershipStatus)} />
+                    </div>
+                    {back && <div className="manageActions"><Button size="small" variant="outlined" onClick={() => handlePlayer(player, back.action)}>{back.label}</Button></div>}
+                  </li>
+                )
+              })}
+            </ul>
+          </AccordionDetails>
+        </Accordion>
+      )}
       <Dialog open={Boolean(editedMember)} onClose={() => setEditedMember(null)} fullWidth maxWidth="xs">
         <DialogTitle>Edit {editedMember?.name}</DialogTitle>
         <DialogContent>
-          <DialogContentText>
+          <FormControlLabel control={<Switch checked={editAdmin} onChange={(e) => setEditAdmin(e.target.checked)} />} label="Admin" />
+          <FormControlLabel control={<Switch checked={editTreasurer} onChange={(e) => setEditTreasurer(e.target.checked)} />} label="Treasurer" />
+          <DialogContentText style={{ marginTop: 8 }}>
             Enter their UDisc display name exactly as it appears on scorecards, plus any different name a league round or
             event exports them under.
           </DialogContentText>
@@ -272,7 +337,7 @@ export default function LeaguePlayersManager(props: { league: string }) {
         </DialogContent>
         <DialogActions>
           <Button variant="outlined" onClick={() => setEditedMember(null)}>Cancel</Button>
-          <Button variant="contained" onClick={saveUDiscName} disabled={uDiscName.trim() === ''}>Save</Button>
+          <Button variant="contained" onClick={saveUDiscName}>Save</Button>
         </DialogActions>
       </Dialog>
       <Dialog

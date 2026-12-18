@@ -44,15 +44,32 @@ export type AceCard = Partial<Pick<StoredCard, "Course" | "Date" | "rawUDiscCard
 // Every hole-in-one by a league member on this season's cards (off-season included), most recent round first
 export const getAces = (scorecards: Record<string, AceCard> | AceCard[] | undefined | null, memberNames: string[]): Ace[] => Object.values(scorecards || {})
   .sort((a, b) => timeOf(b.Date) - timeOf(a.Date))
-  .flatMap(card => {
-    const holeNames = getHoleNames(card)
-    return (card.Players || [])
-      .filter(player => memberNames.some(name => sameName(name, player.player)))
-      .flatMap(player => (player.holes || [])
-        .map((score, index) => ({ player: player.player, course: normalizeCourse(card.Course), hole: holeNames[index] || String(index + 1), date: card.Date ?? "", score }))
-        .filter(hole => Number(String(hole.score).trim()) === 1)
-        .map(({ score, ...ace }) => ace))
-  })
+  .flatMap(card => acesOnCard(card).filter(ace => memberNames.some(name => sameName(name, ace.player))))
+
+// Every hole-in-one on one card, by anyone on it
+export const acesOnCard = (card: AceCard): Ace[] => {
+  const holeNames = getHoleNames(card)
+  return (card.Players || []).flatMap(player => (player.holes || [])
+    .map((score, index) => ({ player: player.player, course: normalizeCourse(card.Course), hole: holeNames[index] || String(index + 1), date: card.Date ?? "", score }))
+    .filter(hole => Number(String(hole.score).trim()) === 1)
+    .map(({ score, ...ace }) => ace))
+}
+
+// The aces a league keeps beside its scorecards: { season: { cardKey: Ace[] } }, only for cards that have one. It is
+// written whenever a card is added, edited or deleted, so finding someone's aces doesn't mean reading every card.
+export type AceIndex = Record<string, Record<string, Ace[]>>
+
+// One person's aces from the index, most recent first
+export const acesFromIndex = (index: AceIndex | null | undefined, name: string): Ace[] => Object.entries(index || {})
+  .flatMap(([season, cards]) => Object.entries(cards || {}).flatMap(([card, aces]) => (aces || []).map(ace => ({ ...ace, season, card }))))
+  .filter(ace => sameName(name, ace.player))
+  .sort((a, b) => timeOf(b.date) - timeOf(a.date))
+
+// The same, read from the scorecards themselves: { season: { cardKey: card } }
+export const acesFromCards = (cards: Record<string, Record<string, AceCard>> | null | undefined, name: string): Ace[] => acesFromIndex(
+  Object.fromEntries(Object.entries(cards || {}).map(([season, seasonCards]) => [season, Object.fromEntries(Object.entries(seasonCards || {}).map(([key, card]) => [key, acesOnCard(card)]))])),
+  name,
+)
 
 // UDisc names sometimes carry stray spaces or different capitalization
 const sameName = (a: string, b: string): boolean => String(a).trim().toLowerCase() === String(b).trim().toLowerCase()

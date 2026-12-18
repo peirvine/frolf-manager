@@ -124,6 +124,13 @@ test('a member reads the league and adds rounds, but cannot change or remove one
   await assertSucceeds(db.ref('lg/scorecards').get())
   await assertSucceeds(db.ref('lg/scorecards/Season 1/new1').set({ Course: 'Bryant', Players: [] }))
   await assertSucceeds(db.ref('lg/scorecards/Season 1/new1/hatWinners').set(['Bob']))
+  // A new round and the aces on it are saved together
+  await assertSucceeds(db.ref().update({
+    'lg/scorecards/Season 1/new2': { Course: 'Bryant', Players: [] },
+    'lg/aces/Season 1/new2': [{ player: 'Bob', course: 'Bryant', hole: '3', date: '2026-06-01 1800' }],
+  }))
+  await assertSucceeds(db.ref('lg/aces').get())
+  await assertFails(as(CAROL).ref('lg/aces/Season 1/new3').set([]))
   await assertFails(db.ref('lg/scorecards/Season 1/card1').set({ Course: 'Edited' }))
   await assertFails(db.ref('lg/scorecards/Season 1/card1').remove())
   await assertFails(db.ref('lg/scorecards/Season 1').remove())

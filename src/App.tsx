@@ -1,7 +1,8 @@
 /* eslint-disable @typescript-eslint/no-unused-vars */
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, useEffect, useState } from 'react';
 import { createTheme, ThemeProvider } from '@mui/material/styles';
 import CssBaseline from '@mui/material/CssBaseline';
+import LinearProgress from '@mui/material/LinearProgress';
 import { auth } from "./firebase"
 import { useAuthState } from "react-firebase-hooks/auth";
 import Nav from './components/nav/nav'
@@ -44,7 +45,9 @@ function App() {
         {pathname === "/" ? <Home /> : (
           // Pages lay themselves out on the gray background: title on top, content in white cards
           <main className="content">
-            <Outlet context={[user]} />
+            <Suspense fallback={<LinearProgress />}>
+              <Outlet context={[user]} />
+            </Suspense>
           </main>
         )}
         <Footer />

@@ -33,7 +33,7 @@ const OWN_FIELDS = ['name', 'uDiscDisplayName', 'uDiscAliases', 'favoriteLeague'
 // Fields of a league's info only the Cloud Functions write
 const SERVER_INFO_FIELDS = ['plan', 'planSource', 'billingSummary', 'suspended']
 // Everything a league's members' browsers write as rounds are added
-const MEMBER_NODES = ['eloTracking', 'playerEloHistory', 'currentElo', 'eloDelta', 'eloGraphData', 'stats', 'hatCount', 'handicaps']
+const MEMBER_NODES = ['eloTracking', 'playerEloHistory', 'currentElo', 'eloDelta', 'eloGraphData', 'stats', 'hatCount', 'handicaps', 'aces', 'acesIndexed']
 
 const isOneOf = (name: string, list: string[]): string => list.map(field => `${name} === '${field}'`).join(' || ')
 

@@ -3,7 +3,7 @@ import react, {useEffect, useMemo, useState} from 'react'
 import type React from 'react'
 import { joinLeague, leaveLeague, createLeague, getLeagueSettings, setFavoriteLeague } from "../../firebase"
 import { Table, TableHead, TableBody, TableContainer, TableCell, TableRow, Button, Backdrop, Box, Modal, Fade, Typography, TextField, FormGroup, FormControlLabel, Checkbox, Tooltip, Alert, AlertTitle, Collapse, IconButton, Snackbar, Chip } from '@mui/material'
-import { Help, Close, Star, StarBorder } from '@mui/icons-material'
+import { Help, Close, Star, StarBorder, SettingsOutlined, SavingsOutlined, ScienceOutlined } from '@mui/icons-material'
 import { Link } from "react-router-dom";
 import './userDashboard.scss'
 import FunStats from './funStats';
@@ -69,6 +69,8 @@ export default function UserDashboard () {
 
   // { leagueId: icon id } for every league shown on the page
   const leagueIcons = useMemo(() => Object.fromEntries(Object.entries(leagueSettings).map(([id, settings]) => [id, settings?.icon || ""])), [leagueSettings])
+  // The favorite league first; the rest stay in the order they were joined
+  const myLeagues = useMemo(() => [...(userData.leagues || [])].sort((a, b) => Number(b.id === userData.favoriteLeague) - Number(a.id === userData.favoriteLeague)), [userData])
   // The leagues taking new players that the person isn't in yet; joining or leaving updates it on its own
   const leaguesToJoin = useMemo(() => Object.keys(leagueSettings)
     .filter(id => leagueSettings[id]?.acceptingPlayers && !(userData.leagues || []).some(x => x.id === id)), [leagueSettings, userData])
@@ -163,72 +165,57 @@ export default function UserDashboard () {
       <section className="dashSection">
         <h2>My Leagues</h2>
         {userData.leagues && userData.leagues.length > 0 ? (
-          <div className="leagueGrid">
-            {userData.leagues.map(x => (
-              <div className="leagueCard" key={x.id}>
+          <div className="leagueGrid leagueRows">
+            {myLeagues.map(x => (
+              <div className={`leagueCard${x.membershipStatus === "Admin" ? " leagueCardAdmin" : ""}`} key={x.id}>
                 <div className="leagueCardHeader">
                   <LeagueAvatar name={leagues[x.id]} icon={leagueIcons[x.id]} />
                   <div className="leagueCardTitle">
                     <strong>{leagues[x.id]}</strong>
-                    <Chip
-                      size="small"
-                      label={x.membershipStatus}
-                      color={statusColor(x.membershipStatus)}
-                      variant={x.membershipStatus === "Member" ? "outlined" : "filled"}
-                    />
+                    <div className="leagueCardMeta">
+                      <Chip
+                        size="small"
+                        label={x.membershipStatus}
+                        color={statusColor(x.membershipStatus)}
+                        variant={x.membershipStatus === "Member" ? "outlined" : "filled"}
+                      />
+                      {leagueSettings[x.id]?.currentSeason !== undefined && <span>Season {String(leagueSettings[x.id]?.currentSeason).replace(/^Season\s*/i, "")}</span>}
+                      <button type="button" className="leagueLeave" onClick={() => confirmLeaveLeague(x.id)}>Leave</button>
+                    </div>
+                    {x.membershipStatus === "Pending" && (
+                      <p className="leagueCardNote">Waiting for a league admin to approve your request.</p>
+                    )}
                   </div>
-                  {x.membershipStatus !== "Pending" && (
-                    <Tooltip title={userData.favoriteLeague === x.id ? "Your favorite league. Click to clear" : "Make this your favorite league, shown first when you visit"}>
-                      <IconButton
-                        className="leagueFavorite"
-                        aria-label={userData.favoriteLeague === x.id ? `Clear ${leagues[x.id]} as your favorite league` : `Make ${leagues[x.id]} your favorite league`}
-                        onClick={() => toggleFavorite(x.id)}
-                      >
-                        {userData.favoriteLeague === x.id ? <Star color="warning" /> : <StarBorder />}
-                      </IconButton>
-                    </Tooltip>
-                  )}
                 </div>
-                {x.membershipStatus === "Pending" && (
-                  <p className="leagueCardNote">Waiting for a league admin to approve your request.</p>
-                )}
-                <div className="leagueCardActions">
+                <div className="leagueTiles">
                   {x.isAdmin && (
-                    <Button
-                      variant="contained"
-                      component={Link}
-                      to="./manageLeague"
-                      state={{ leagueId: x.id, leagueName: leagues[x.id] }}
-                    >
+                    <Link className="leagueTile" to="./manageLeague" state={{ leagueId: x.id, leagueName: leagues[x.id] }}>
+                      <SettingsOutlined />
                       Manage
-                    </Button>
+                    </Link>
                   )}
                   {(x.membershipStatus === "Admin" || (x.isTreasurer && x.membershipStatus === "Member")) && (
-                    <Button
-                      variant="outlined"
-                      component={Link}
-                      to="./treasury"
-                      state={{ leagueId: x.id, leagueName: leagues[x.id] }}
-                    >
+                    <Link className="leagueTile" to="./treasury" state={{ leagueId: x.id, leagueName: leagues[x.id] }}>
+                      <SavingsOutlined />
                       Treasury
-                    </Button>
+                    </Link>
                   )}
-                  <Button
-                    variant="outlined"
-                    component={Link}
-                    to="./simulateRound"
-                    state={{ leagueId: x.id, leagueName: leagues[x.id] }}
-                  >
-                    Simulate Round
-                  </Button>
-                  <Button
-                    variant="outlined"
-                    color="error"
-                    onClick={() => confirmLeaveLeague(x.id)}
-                  >
-                    Leave
-                  </Button>
+                  <Link className="leagueTile" to="./simulateRound" state={{ leagueId: x.id, leagueName: leagues[x.id] }}>
+                    <ScienceOutlined />
+                    Simulate
+                  </Link>
                 </div>
+                {x.membershipStatus !== "Pending" && (
+                  <Tooltip title={userData.favoriteLeague === x.id ? "Your favorite league. Click to clear" : "Make this your favorite league, shown first when you visit"}>
+                    <IconButton
+                      className="leagueFavorite"
+                      aria-label={userData.favoriteLeague === x.id ? `Clear ${leagues[x.id]} as your favorite league` : `Make ${leagues[x.id]} your favorite league`}
+                      onClick={() => toggleFavorite(x.id)}
+                    >
+                      {userData.favoriteLeague === x.id ? <Star color="warning" /> : <StarBorder />}
+                    </IconButton>
+                  </Tooltip>
+                )}
               </div>
             ))}
           </div>

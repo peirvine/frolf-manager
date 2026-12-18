@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import type { SVGProps } from 'react'
 import type { Ace } from '../../types'
 import './aceAward.scss'
@@ -47,24 +48,40 @@ export function AceLaurel () {
   )
 }
 
-export default function AceAward ({ player, course, hole }: Pick<Ace, "player" | "course" | "hole">) {
-  return (
-    <div className="aceAward">
+// Round dates are saved like "2023-10-20 2104"; the day is what's shown
+const formatAceDate = (date: string): string => {
+  const day = new Date(`${date.split(" ")[0]}T00:00:00`)
+  return Number.isNaN(day.getTime()) ? "" : day.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
+}
+
+export interface AceAwardProps extends Pick<Ace, "player" | "course" | "hole"> {
+  date?: string
+  // Where the box goes when clicked, if anywhere
+  to?: string
+}
+
+export default function AceAward ({ player, course, hole, date, to }: AceAwardProps) {
+  const when = date ? formatAceDate(date) : ""
+  const content = (
+    <>
       <AceLaurel />
       <div className="aceInfo">
         <span className="acePlayer">{player}</span>
         <span className="aceWhere">{course} · Hole {hole}</span>
+        {when && <small className="aceDate">{when}</small>}
       </div>
-    </div>
+    </>
   )
+  return to ? <Link to={to} className="aceAward aceLink" aria-label={`${player}, hole ${hole} at ${course}${when ? `, ${when}` : ""}. View the scorecard`}>{content}</Link> : <div className="aceAward">{content}</div>
 }
 
 // Firebase drops empty lists, so aces can be missing
-export function AceAwards ({ aces }: { aces: Ace[] | null | undefined }) {
+// `showDates` adds the day of each round; `linkFor` gives the page an ace's box opens, when it has one
+export function AceAwards ({ aces, showDates = false, linkFor }: { aces: Ace[] | null | undefined, showDates?: boolean, linkFor?: (ace: Ace) => string | undefined }) {
   if (!aces || aces.length === 0) return null
   return (
     <div className="aceAwards">
-      {aces.map(ace => <AceAward key={`${ace.player} ${ace.course} ${ace.hole} ${ace.date}`} {...ace} />)}
+      {aces.map(ace => <AceAward key={`${ace.player} ${ace.course} ${ace.hole} ${ace.date}`} player={ace.player} course={ace.course} hole={ace.hole} date={showDates ? ace.date : undefined} to={linkFor?.(ace)} />)}
     </div>
   )
 }

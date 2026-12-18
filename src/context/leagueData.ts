@@ -3,10 +3,10 @@ import { useLive } from './liveStore'
 import { useLeague, useLeagueData } from './leagueContext'
 import { loadHandicaps } from '../services/handicapStore'
 import { fromStored, type BuiltHandicaps } from '../services/handicapService'
-import { leagueHasHats } from '../services/statsUtils'
+import { leagueHasHats, acesFromCards, acesFromIndex, type AceIndex } from '../services/statsUtils'
 import { planOf, leagueHasFeature, type Feature, type PlanId } from '../services/plans'
-import type { StoredHandicaps } from '../firebase'
-import type { DoinkExpense, DoinkPlayer, EloGraphEntry, EloHistories, EloMap, EloTrackingRecord, LeagueInfo, ScorecardMap, ScorecardsBySeason } from '../types'
+import { buildAcesIndex, type StoredHandicaps } from '../firebase'
+import type { Ace, DoinkExpense, DoinkPlayer, EloGraphEntry, EloHistories, EloMap, EloTrackingRecord, LeagueInfo, ScorecardMap, ScorecardsBySeason } from '../types'
 
 // Live league data for the pages. Each one is downloaded the first time a page asks for it and kept current after
 // that (see liveStore), so switching pages doesn't read it again. All of them use the league chosen on the home page.
@@ -22,6 +22,30 @@ export const useScorecards = (): Scorecards => {
   const { season } = useLeague()
   const { value, loaded } = useLeagueData<ScorecardsBySeason>('scorecards')
   return useMemo(() => ({ bySeason: value || {}, current: (season !== undefined && value?.[season]) || {}, loaded }), [value, season, loaded])
+}
+
+// One person's aces, newest first, read from the small list the league keeps of them. A league saved before that list
+// existed is read from its scorecards once, and the list is saved for next time.
+export const useAces = (name: string | null | undefined): Ace[] => {
+  const { leagueId } = useLeague()
+  const indexed = useLeagueData<boolean>('acesIndexed')
+  const index = useLeagueData<AceIndex>('aces')
+  const needsBuild = indexed.loaded && indexed.value !== true
+  const cards = useLive<ScorecardsBySeason>(needsBuild && leagueId ? `${leagueId}/scorecards` : null)
+  const building = useRef(false)
+
+  useEffect(() => {
+    if (!needsBuild || !leagueId || !cards.loaded || building.current) return
+    building.current = true
+    buildAcesIndex(leagueId, cards.value)
+  }, [needsBuild, leagueId, cards.loaded, cards.value])
+  useEffect(() => { building.current = false }, [leagueId])
+
+  return useMemo(() => {
+    if (!name) return []
+    if (indexed.value === true) return acesFromIndex(index.value, name)
+    return acesFromCards(cards.value, name)
+  }, [name, indexed.value, index.value, cards.value])
 }
 
 export const useCurrentElo = () => useLeagueData<EloMap>('currentElo', { perSeason: true })

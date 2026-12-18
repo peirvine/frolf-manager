@@ -1,4 +1,4 @@
-import { leagueHasHats, isOffSeasonCard, normalizeCourse, getCardStrokesPerHole, pickTop, getPreviousSeason, getAces, getHoleNames, timeOf } from './statsUtils'
+import { leagueHasHats, isOffSeasonCard, normalizeCourse, getCardStrokesPerHole, pickTop, getPreviousSeason, getAces, acesOnCard, acesFromIndex, getHoleNames, timeOf } from './statsUtils'
 import { storedCard, uDiscCsv } from './testUtils/fixtures'
 import type { StoredCard } from '../types'
 
@@ -103,4 +103,24 @@ describe("getHoleNames", () => {
     expect(getHoleNames({})).toEqual([])
     expect(getHoleNames({ rawUDiscCard: "Par,Bryant,..." })).toEqual([])
   })
+})
+
+describe("the list of aces kept with the scorecards", () => {
+  const card = { Course: "Bryant", Date: "2026-06-01 1800", Players: [{ player: "Alice", holes: ["3", "1", "4"] }, { player: "Bob", holes: ["1", "2", "1"] }] }
+
+  test("finds every ace on a card, for everyone on it", () => {
+    expect(acesOnCard(card).map(ace => `${ace.player} ${ace.hole}`)).toEqual(["Alice 2", "Bob 1", "Bob 3"])
+  })
+
+  test("reads one person's aces, newest first, ignoring case and stray spaces", () => {
+    const newer = { player: "alice ", course: "Bryant", hole: "5", date: "2026-07-01 1800" }
+    const index = { "Season 1": { a: acesOnCard(card) }, "Season 2": { b: [newer] } }
+    expect(acesFromIndex(index, "Alice").map(ace => ace.date)).toEqual(["2026-07-01 1800", "2026-06-01 1800"])
+    expect(acesFromIndex(undefined, "Alice")).toEqual([])
+  })
+})
+
+test("an ace from the list says which round it came from", () => {
+  const ace = { player: "Alice", course: "Bryant", hole: "2", date: "2026-06-01 1800" }
+  expect(acesFromIndex({ "Season 1": { cardA: [ace] } }, "Alice")).toEqual([{ ...ace, season: "Season 1", card: "cardA" }])
 })

@@ -12,12 +12,13 @@ import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
 import GoogleIcon from '@mui/icons-material/Google';
 import { auth, signInWithGoogle } from '../../firebase'
 import { buildHomeStats, type HomeStats } from '../../services/homeStatsService'
-import { useLeague } from '../../context/leagueContext'
-import { useScorecards, useCurrentElo, useEloDeltas, useHatCounts, useDoinkFund, useHandicaps, useGatedSettings } from '../../context/leagueData'
+import { useLeague, useLeagueData } from '../../context/leagueContext'
+import { useAces, useFeatures, useCurrentElo, useEloDeltas, useHatCounts, useDoinkFund, useHandicaps, useGatedSettings } from '../../context/leagueData'
 import UDiscNameDialog from '../nav/uDiscNameDialog'
 import { Basket, AceAwards } from '../aceAward/aceAward'
+import { isActiveMember } from '../../services/members'
 import { formatHandicap } from '../../services/handicapService'
-import type { AppUser } from '../../types'
+import type { Ace, AppUser, ScorecardMap } from '../../types'
 
 import "./home.scss"
 
@@ -147,7 +148,10 @@ function LoggedInHome ({ user }: { user: AppUser }) {
   const settings = useGatedSettings()
   const [nameDialogOpen, setNameDialogOpen] = useState(false)
 
-  const { current: cards, bySeason: allCards, loaded: cardsLoaded } = useScorecards()
+  // The stats only need this season's cards; the aces come from the league's own short list of them, not from reading every card
+  const { value: currentCards, loaded: cardsLoaded } = useLeagueData<ScorecardMap>('scorecards', { perSeason: true })
+  const cards = useMemo(() => currentCards || {}, [currentCards])
+  const aces = useAces(userData?.uDiscDisplayName)
   const { value: elos, loaded: elosLoaded } = useCurrentElo()
   const { value: deltas } = useEloDeltas()
   const { value: hatCounts } = useHatCounts()
@@ -164,12 +168,20 @@ function LoggedInHome ({ user }: { user: AppUser }) {
     elos,
     deltas,
     cards,
-    allCards,
+    aces,
     hatCounts,
     doinkPlayers,
-    memberNames: members.map(member => member.uDiscDisplayName).filter((name): name is string => Boolean(name)),
+    memberNames: members.filter(isActiveMember).map(member => member.uDiscDisplayName).filter((name): name is string => Boolean(name)),
     handicaps,
-  }), [ready, user, uDiscName, leagueId, settings, elos, deltas, cards, allCards, hatCounts, doinkPlayers, members, handicaps])
+  }), [ready, user, uDiscName, leagueId, settings, elos, deltas, cards, aces, hatCounts, doinkPlayers, members, handicaps])
+
+  // An ace opens its round: this season's on Past Results, an earlier season's on All Rounds (a Plus feature)
+  const features = useFeatures(leagueId)
+  const aceLink = (ace: Ace) => {
+    if (!ace.card || ace.season === undefined) return undefined
+    if (String(ace.season) === String(stats?.season)) return `/scorecards?round=${encodeURIComponent(ace.card)}`
+    return features.has("pastSeasons") ? `/scorecards/seasons?season=${encodeURIComponent(ace.season)}&round=${encodeURIComponent(ace.card)}` : undefined
+  }
 
   const firstName = (user.displayName || "").split(" ")[0]
 
@@ -264,7 +276,7 @@ function LoggedInHome ({ user }: { user: AppUser }) {
         {stats && stats.aces.length > 0 && (
           <section className="homeSeason">
             <h2>Your aces</h2>
-            <AceAwards aces={stats.aces} />
+            <AceAwards aces={stats.aces} showDates linkFor={aceLink} />
           </section>
         )}
       </div>
