@@ -1,11 +1,9 @@
-/* eslint-disable array-callback-return */
 import { useEffect, useState } from 'react';
-import { Alert, Snackbar, Button, FormControl, TextField, Dialog, DialogTitle, DialogContent, DialogActions, OutlinedInput, InputLabel, FormHelperText, IconButton, Table, TableBody, TableCell, TableContainer, TableHead, TableRow } from '@mui/material';
+import { Alert, Snackbar, Button, TextField, Dialog, DialogTitle, DialogContent, DialogActions, IconButton, Chip } from '@mui/material';
 import { getSeasonEndStats } from '../../services/leagueStatsService';
-import { Close } from '@mui/icons-material'
+import { Close, Add, EmojiEventsOutlined } from '@mui/icons-material'
 import { getScorecards, setLeagueHistory, getLeagueHistory, updateLeagueHistory, deleteLeagueHistory, getLeagueMembers } from  '../../firebase'
 import type { AlertColor } from '@mui/material';
-import type { ReactElement } from 'react';
 import type { Award, LeagueHistoryEntry, LeagueMember, ScorecardMap, SeasonEndStats } from '../../types';
 import './userDashboard.scss'
 import useConfirm from '../confirmDialog/useConfirm'
@@ -17,11 +15,7 @@ export function LeagueHistoryManager(props: { league: string }) {
   const [rounds, setRounds] = useState<ScorecardMap | undefined>({});
   const [tournamentRounds, setTournamentRounds] = useState<string[]>([]);
   const [stats, setStats] = useState<Partial<SeasonEndStats>>({});
-  const [openDialog, setOpenDialog] = useState(false);
-  const [numAwards, setNumAwards] = useState(0)
-  const [awardHolder, setAwardHolder] = useState<ReactElement[]>([])
-  const [awardList, setAwardList] = useState<string[]>([])
-  const [recipientList, setRecipientList] = useState<string[]>([])
+  const [awards, setAwards] = useState<EditableAward[]>([])
   const [seasonNotes, setSeasonNotes] = useState("")
   const [alertOpen, setAlertOpen] = useState(false)
   const [alertMessage, setAlertMessage] = useState("")
@@ -29,7 +23,6 @@ export function LeagueHistoryManager(props: { league: string }) {
   const [history, setHistory] = useState<Record<string, LeagueHistoryEntry> | null>({})
   const [editOpen, setEditOpen] = useState(false)
   const [editSeason, setEditSeason] = useState<LeagueHistoryEntry>()
-  const [DNFDialog, setDNFDialog] = useState(false)
   const [DNFList, setDNFList] = useState<string[]>([])
   const [memberList, setMemberList] = useState<LeagueMember[]>([])
   const [editAwards, setEditAwards] = useState<EditableAward[]>([])
@@ -38,7 +31,7 @@ export function LeagueHistoryManager(props: { league: string }) {
   const [editDNF, setEditDNF] = useState<string[]>([])
   const [editRoundOptions, setEditRoundOptions] = useState<ScorecardMap>({})
 
-  useEffect(() => { 
+  useEffect(() => {
     const fetchData = async () => {
       const leagueStats = await getSeasonEndStats(props.league);
       setStats(leagueStats);
@@ -48,63 +41,45 @@ export function LeagueHistoryManager(props: { league: string }) {
       const history = await getLeagueHistory(props.league);
       setHistory(history);
 
+      // A summary already saved for the current season loads into the form
+      const saved = history?.[String(leagueStats.season)]
+      if (saved) {
+        setAwards((saved.awards || []).map(a => ({ award: a.award || "", recipient: a.recipient || "" })))
+        setSeasonNotes(saved.seasonNotes || "")
+        setTournamentRounds(saved.tournamentRounds || [])
+        setDNFList(saved.DNFList || [])
+      }
+
       const members = await getLeagueMembers(props.league);
       setMemberList(Array.isArray(members) ? members : [])
     };
 
     fetchData();
-    let tempArray: ReactElement[] = []
-    for (let i = 0; i < numAwards; i++) {
-      tempArray.push(
-        <div className="awardRow" key={i}>
-          <TextField
-            label="Award"
-            onChange={(e) => handleAward(i, e.target.value)}
-          />
-          <TextField
-            label="Recipient"
-            onChange={(e) => handleAwardRecipient(i, e.target.value)}
-          />
-        </div>
-      )
-    }
-
-    setAwardHolder(tempArray)
-    const handleAward = (i: number, value: string) => {
-      let tempAwardList = [...awardList]
-      tempAwardList[i] = value
-      setAwardList(tempAwardList)
-    }
-
-    const handleAwardRecipient = (i: number, value: string) => {
-      let tempAwardRecipient = [...recipientList]
-      tempAwardRecipient[i] = value
-      setRecipientList(tempAwardRecipient)
-    }
-  }, [awardList, numAwards, props, recipientList])
+  }, [props.league])
 
   const handleCloseDialog = () => {
-    setOpenDialog(false);
     setEditOpen(false);
-    setDNFDialog(false);
   };
 
+  const updateAward = (index: number, field: keyof EditableAward, value: string) => {
+    setAwards(awards.map((a, i) => i === index ? { ...a, [field]: value } : a))
+  }
+
   const handleAddHistory = async () => {
-    let awardObj: Award[] = []
-    // eslint-disable-next-line array-callback-return
-    awardList.map((award, index) => {
-      if (index < numAwards) {
-        awardObj.push({award: award, recipient: recipientList[index]})
-      }
-    })
+    // Half-filled or empty rows aren't awards
+    const awardObj: Award[] = awards.filter(a => a.award.trim() !== "" || a.recipient.trim() !== "")
+
+    // Stats are recalculated on every save here; editing a past season leaves its snapshot alone
+    const freshStats = await getSeasonEndStats(props.league)
+    setStats(freshStats)
 
     const historyObj: LeagueHistoryEntry = {
-      season: String(stats.season),
-      stats: stats,
+      season: String(freshStats.season),
+      stats: freshStats,
       awards: awardObj,
       tournamentRounds: tournamentRounds,
       seasonNotes: seasonNotes,
-      DNFList: DNFList
+      DNFList: tournamentRounds.length > 0 ? DNFList : []
     }
 
     if (awardObj.length === 0) {
@@ -113,31 +88,16 @@ export function LeagueHistoryManager(props: { league: string }) {
         return;
       }
     }
-    setLeagueHistory(props.league, stats.season, historyObj).then(res => {
+    setLeagueHistory(props.league, freshStats.season, historyObj).then(res => {
       if (res.code === "success") {
         setAlertOpen(true)
         setAlertLevel(res.code)
         setAlertMessage(res.message)
+        refreshHistory()
       } else {
         notify("Couldn't add the season stats", "Please try again.")
       }
     })
-  }
-
-  const handleAddTournamentRound = () => {
-    setOpenDialog(true);
-  }
-
-  const handleChooseRound = (round: string) => {
-    const temp = tournamentRounds;
-    const index = temp.indexOf(round);
-    if (index > -1) {
-      temp.splice(index, 1);
-    } else {
-      temp.push(round);
-    }
-    setTournamentRounds(temp);
-    handleCloseDialog();
   }
 
   const refreshHistory = async () => {
@@ -184,22 +144,56 @@ export function LeagueHistoryManager(props: { league: string }) {
     }
   }
 
-  const handleAddPlayerDNF = () => {
-    setDNFDialog(true)
-  }
+  const awardRows = (list: EditableAward[], onChange: (i: number, f: keyof EditableAward, v: string) => void, onRemove: (i: number) => void) => (
+    list.length === 0 ? <p className="historyEmpty">No awards yet</p> : (
+      <div className="awardList">
+        {list.map((award, index) => (
+          <div className="awardRow" key={index}>
+            <EmojiEventsOutlined className="awardIcon" />
+            <TextField size="small" label="Award" value={award.award} onChange={(e) => onChange(index, "award", e.target.value)} />
+            <TextField size="small" label="Recipient" value={award.recipient} onChange={(e) => onChange(index, "recipient", e.target.value)} />
+            <IconButton aria-label="remove award" onClick={() => onRemove(index)}>
+              <Close fontSize="small" />
+            </IconButton>
+          </div>
+        ))}
+      </div>
+    )
+  )
 
-  const addPlayerToDNFList = (player: string) => {
-    const temp = DNFList;
-    const index = temp.indexOf(player);
-    if (index > -1) {
-      temp.splice(index, 1);
-    } else {
-      temp.push(player);
-    }
-    setDNFList(temp);
-    handleCloseDialog();
-  };
-  
+  const roundChips = (options: ScorecardMap | undefined, selected: string[], onToggle: (key: string) => void) => (
+    options && Object.keys(options).length > 0 ? (
+      <div className="chipRow">
+        {Object.entries(options).map(([key, value]) => (
+          <Chip
+            key={key}
+            label={`${value.Course} - ${value.Date}`}
+            color={selected.includes(key) ? "primary" : "default"}
+            variant={selected.includes(key) ? "filled" : "outlined"}
+            onClick={() => onToggle(key)}
+          />
+        ))}
+      </div>
+    ) : <p className="historyEmpty">No rounds were played this season</p>
+  )
+
+  const dnfChips = (selected: string[], onToggle: (name: string) => void) => (
+    <div className="chipRow">
+      {memberList.filter(m => m.uDiscDisplayName).map((member) => {
+        const name = member.uDiscDisplayName ?? ""
+        return (
+          <Chip
+            key={name}
+            label={name}
+            color={selected.includes(name) ? "warning" : "default"}
+            variant={selected.includes(name) ? "filled" : "outlined"}
+            onClick={() => onToggle(name)}
+          />
+        )
+      })}
+    </div>
+  )
+
   const handleDelete = async (season: string) => {
     const confirmDelete = await confirm({ title: "Delete this season's stats?", message: "This cannot be undone.", confirmLabel: "Delete", destructive: true });
     if (!confirmDelete) {
@@ -217,204 +211,110 @@ export function LeagueHistoryManager(props: { league: string }) {
     })
   }
 
+  const currentSeasonSaved = stats.season !== undefined && !!history?.[String(stats.season)]
+  const seasons = Object.entries(history ?? {}).sort(([, x], [, y]) => Number(y.season) - Number(x.season))
+
   return (
     <div className="leagueHistoryManager">
       <h3>League History</h3>
-      <p className="manageIntro">This form generates a year end summary of the league. You can add awards, tournament rounds, and season notes. Once you are done, click the "Add Season End Stats" button to add the stats to the league history. This will display on the "About the League" page.</p>
+      <p className="manageIntro">Wrap up a season with awards, tournament rounds and notes. The summary shows on the "About the League" page.</p>
       <section className="manageCard">
-          <h3>Add Season</h3>
-          You can add custom League Awards here. <br />
-          {awardHolder}
-          <Button className="addButton" variant="outlined" onClick={() => setNumAwards(numAwards + 1)}>Add Award</Button>
-          <Button variant="outlined" onClick={() => setNumAwards(numAwards - 1)} disabled={numAwards === 0}>Remove Award</Button>
-          <br />
-          <br />
-          <FormControl>
-            <FormControl>
-              <InputLabel htmlFor="seasonNotes">Season Notes</InputLabel>
-              <OutlinedInput
-                id="seasonNotes"
-                aria-describedby="seasonNotes-text"
-                onChange={(e) => setSeasonNotes(e.target.value)}
-                multiline
-                rows={4}
-              />
-              <FormHelperText id="seasonNotes-text">
-                If you want to have any notes about the season, please add them here. This is not required.
-              </FormHelperText>
-            </FormControl>
-            {tournamentRounds.length > 0 && (
-              <>
-                Tournament Rounds: 
-                <ol>
-                  {tournamentRounds.map((round, index) => (
-                      <li key={index}>{round}</li>
-                  ))}
-                </ol>
-              </>
-            )}
-            <Button style={{marginTop: 15}} variant="outlined" onClick={handleAddTournamentRound}>Add Tournament Round</Button>
-            {DNFList.length > 0 && (
-              <>
-                DNF Players: 
-                <ol>
-                  {DNFList.map((round, index) => (
-                      <li key={index}>{round}</li>
-                  ))}
-                </ol>
-              </>
-            )}
-            {tournamentRounds.length > 0 && (
-              <Button style={{marginTop: 15}} variant="outlined" onClick={handleAddPlayerDNF}>Add Player DNF</Button>
-            )}
-            <Button style={{marginTop: 15}} variant="contained" onClick={handleAddHistory}>Add Season End Stats</Button>
-          </FormControl>
+        <div className="historyHeader">
+          <h3>End of season summary</h3>
+          {stats.season !== undefined && <Chip className="seasonBadge" label={String(stats.season)} />}
+        </div>
+
+        <h4>Awards</h4>
+        {awardRows(awards, updateAward, (i) => setAwards(awards.filter((_, j) => j !== i)))}
+        <Button size="small" startIcon={<Add />} onClick={() => setAwards([...awards, { award: "", recipient: "" }])}>Add award</Button>
+
+        <h4>Season notes</h4>
+        <TextField
+          fullWidth
+          multiline
+          rows={4}
+          label="Notes (optional)"
+          value={seasonNotes}
+          onChange={(e) => setSeasonNotes(e.target.value)}
+        />
+
+        <h4>Tournament rounds</h4>
+        <p className="historyHint">Select any rounds that were part of the tournament.</p>
+        {roundChips(rounds, tournamentRounds, (key) => toggleInList(tournamentRounds, setTournamentRounds, key))}
+
+        {tournamentRounds.length > 0 && (
+          <>
+            <h4>Tournament DNFs</h4>
+            <p className="historyHint">Select any players who did not finish.</p>
+            {dnfChips(DNFList, (name) => toggleInList(DNFList, setDNFList, name))}
+          </>
+        )}
+
+        <div className="historySubmit">
+          <Button variant="contained" onClick={handleAddHistory}>{currentSeasonSaved ? "Update Current Season Stats" : "Add Stats"}</Button>
+        </div>
       </section>
+
       <section className="manageCard">
-        <h3>Past Seasons</h3>
-        {history && Object.keys(history).length > 0 ? (
-          <ul className="manageList">
-            {Object.entries(history).map(([id, year]) => (
+        <h3>Past seasons</h3>
+        {seasons.length > 0 ? (
+          <ul className="manageList seasonList">
+            {seasons.map(([id, year]) => (
               <li key={id}>
-                <strong>{year.season}</strong>
+                <div className="manageListMain">
+                  <span className="seasonNumber">{year.season}</span>
+                  <div className="seasonMeta">
+                                        <div className="seasonChips">
+                      <Chip size="small" variant="outlined" label={`${(year.awards || []).length} awards`} />
+                      {(year.tournamentRounds || []).length > 0 && (
+                        <Chip size="small" variant="outlined" label={`${year.tournamentRounds?.length} tournament rounds`} />
+                      )}
+                    </div>
+                  </div>
+                </div>
                 <div className="manageActions">
-                  <Button variant="outlined" onClick={() => handleEdit(year.season)}>Edit</Button>
-                  <Button color="error" variant="outlined" onClick={() => handleDelete(year.season)}>Delete</Button>
+                  <Button size="small" onClick={() => handleEdit(year.season)}>Edit</Button>
+                  <Button size="small" color="error" onClick={() => handleDelete(year.season)}>Delete</Button>
                 </div>
               </li>
             ))}
           </ul>
         ) : (
-          <i>No past seasons yet</i>
+          <p className="historyEmpty">No past seasons yet</p>
         )}
       </section>
+
       <Dialog open={editOpen} onClose={handleCloseDialog} maxWidth="md" fullWidth>
         <DialogTitle>Edit {editSeason?.season}</DialogTitle>
-        <DialogContent>
+        <DialogContent className="historyEditDialog">
           <h4>Awards</h4>
-          {editAwards.map((award, index) => (
-            <div className="awardRow" key={index} style={{ marginBottom: 10 }}>
-              <TextField
-                label="Award"
-                value={award.award}
-                onChange={(e) => updateEditAward(index, "award", e.target.value)}
-              />
-              <TextField
-                label="Recipient"
-                value={award.recipient}
-                onChange={(e) => updateEditAward(index, "recipient", e.target.value)}
-              />
-              <IconButton aria-label="remove award" onClick={() => setEditAwards(editAwards.filter((_, i) => i !== index))}>
-                <Close />
-              </IconButton>
-            </div>
-          ))}
-          <Button variant="outlined" onClick={() => setEditAwards([...editAwards, { award: "", recipient: "" }])}>Add Award</Button>
+          {awardRows(editAwards, updateEditAward, (i) => setEditAwards(editAwards.filter((_, j) => j !== i)))}
+          <Button size="small" startIcon={<Add />} onClick={() => setEditAwards([...editAwards, { award: "", recipient: "" }])}>Add award</Button>
 
-          <h4>Season Notes</h4>
+          <h4>Season notes</h4>
           <TextField
             fullWidth
             multiline
             rows={4}
-            label="Season Notes"
+            label="Season notes"
             value={editNotes}
             onChange={(e) => setEditNotes(e.target.value)}
           />
 
-          <h4>Tournament Rounds</h4>
-          Click a round to add or remove it.
-          <div>
-            {Object.entries(editRoundOptions).map(([key, value]) => (
-              <div key={key}>
-                <Button
-                  style={{ marginBottom: 5 }}
-                  variant="contained"
-                  color={editRounds.includes(key) ? "success" : "primary"}
-                  onClick={() => toggleInList(editRounds, setEditRounds, key)}
-                >
-                  {value.Course} - {value.Date}
-                </Button>
-              </div>
-            ))}
-          </div>
+          <h4>Tournament rounds</h4>
+          <p className="historyHint">Click a round to add or remove it.</p>
+          {roundChips(editRoundOptions, editRounds, (key) => toggleInList(editRounds, setEditRounds, key))}
 
           {editRounds.length > 0 && (
             <>
               <h4>Tournament DNFs</h4>
-              {Object.entries(memberList).map(([id, member]) => (
-                <Button
-                  key={id}
-                  style={{ margin: 3 }}
-                  variant="contained"
-                  color={editDNF.includes(member.uDiscDisplayName ?? "") ? "warning" : "primary"}
-                  onClick={() => toggleInList(editDNF, setEditDNF, member.uDiscDisplayName ?? "")}
-                >
-                  {member.uDiscDisplayName}
-                </Button>
-              ))}
+              {dnfChips(editDNF, (name) => toggleInList(editDNF, setEditDNF, name))}
             </>
           )}
         </DialogContent>
         <DialogActions>
-          <Button variant="outlined" color="error" onClick={handleCloseDialog}>Cancel</Button>
+          <Button onClick={handleCloseDialog}>Cancel</Button>
           <Button variant="contained" onClick={handleSaveEdit}>Save</Button>
-        </DialogActions>
-      </Dialog>
-      <Dialog open={openDialog} onClose={handleCloseDialog}>
-        <DialogTitle>Add a Tournament Round</DialogTitle>
-        <DialogContent>
-        If you have a tournament round that you would like to add to the season stats, please select it below. If you have multiple rounds, you will need to add them individually. To remove a round, simply click on it again.
-          <ul>
-            {rounds && Object.entries(rounds).map(([round, value]) => {
-              return (
-                <div key={round}>
-                  <Button style={{marginBottom: 5}} variant="contained" color={tournamentRounds.includes(round) ? "success" : "primary"} onClick={() => handleChooseRound(round)}>{value.Course} - {value.Date}</Button>
-                </div>
-              )
-            })}
-          </ul>
-        </DialogContent>
-        <DialogActions>
-          <Button variant="outlined" color="error" onClick={handleCloseDialog}>Cancel</Button>
-        </DialogActions>
-      </Dialog>
-      <Dialog open={DNFDialog} onClose={handleCloseDialog}>
-        <DialogTitle>Add a DNF in the Tournament</DialogTitle>
-        <DialogContent>
-          Add an individual player DNF for the tournament. This will be added to the season stats.
-          <TableContainer>
-            <Table>
-              <TableHead>
-                <TableRow>
-                  <TableCell>User</TableCell>
-                  <TableCell>Action</TableCell>
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {Object.entries(memberList).map(([round, value], index) => {
-                  return (
-                    <TableRow key={index}>
-                      <TableCell>{value.uDiscDisplayName}</TableCell>
-                      <TableCell>
-                        <Button
-                          style={{ marginBottom: 5 }}
-                          variant="contained"
-                          color={DNFList.includes(value.uDiscDisplayName ?? "") ? 'warning' : 'primary'}
-                          onClick={() => addPlayerToDNFList(value.uDiscDisplayName ?? "")}
-                        >
-                          Add DNF
-                        </Button>
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
-          </TableContainer>
-         
-        </DialogContent>
-        <DialogActions>
-          <Button variant="outlined" color="error" onClick={handleCloseDialog}>Cancel</Button>
         </DialogActions>
       </Dialog>
       <Snackbar open={alertOpen}>
