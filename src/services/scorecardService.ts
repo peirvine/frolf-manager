@@ -1,5 +1,6 @@
 // import { addScorecardToGoogle } from './googleSheetsService'
 import { getLeagueSettings, writeScorecardToDatabase, setCardHatWinners, takeRoundDoinks } from '../firebase'
+import { rankingSystemOf } from './bagTagService'
 import { calculateElo, changeHatWinners, type EloSimulation } from './eloService'
 import { refreshHandicaps, snapshotHandicaps } from './handicapStore'
 import { claimRoundDoinks } from './doinkService'
@@ -89,6 +90,8 @@ export async function uDiscDump (card: string | string[], league: string | null 
       const cardSaved = true
       // Only once the card holding them is saved, so a failed submit doesn't lose any
       const doinksReset = !claim || Object.keys(claim.taken).length === 0 || (await takeRoundDoinks(leagueId, claim.taken)).code !== "error"
+      // Elo is still worked out for bag tag leagues so they can switch back, but they aren't told about it
+      const added = rankingSystemOf(settings.rankingSystem) === "bagTag" ? "Card" : "Card and Elo"
       if (!isPreseason) {
         const res = await calculateElo(returnValue, season, leagueId)
         if (res) {
@@ -97,10 +100,10 @@ export async function uDiscDump (card: string | string[], league: string | null 
             && (await changeHatWinners(leagueId, [], res.hatWinners))
             && (await setCardHatWinners(leagueId, season, written.key, res.hatWinners)).code !== "error"
           response = hatRes
-            ? {code: "success", message: "Card and Elo added successfully."}
-            : {code: "error", message: "Card and Elo added, but the hat count could not be updated."}
+            ? {code: "success", message: `${added} added successfully.`}
+            : {code: "error", message: `${added} added, but the hat count could not be updated.`}
         } else {
-          response = {code: "error", message: "Error, card added, elo not added."}
+          response = {code: "error", message: added === "Card" ? "Error, card added, but the rankings could not be updated." : "Error, card added, elo not added."}
         }
       }
       // Rebuilt even if Elo failed: the card is saved, so the stored handicaps would otherwise be out of date

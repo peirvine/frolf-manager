@@ -18,6 +18,7 @@ import UDiscNameDialog from '../nav/uDiscNameDialog'
 import { Basket, AceAwards } from '../aceAward/aceAward'
 import { isActiveMember } from '../../services/members'
 import { formatHandicap } from '../../services/handicapService'
+import { rankingSystemOf, replayBagTags, summarizeBagTag, type BagTagSummary } from '../../services/bagTagService'
 import type { Ace, AppUser, ScorecardMap } from '../../types'
 
 import "./home.scss"
@@ -175,6 +176,13 @@ function LoggedInHome ({ user }: { user: AppUser }) {
     handicaps,
   }), [ready, user, uDiscName, leagueId, settings, elos, deltas, cards, aces, hatCounts, doinkPlayers, members, handicaps])
 
+  // Leagues on bag tags show the player's tag where the Elo would be
+  const bagTag = useMemo((): BagTagSummary | null => {
+    if (rankingSystemOf(settings?.rankingSystem) !== "bagTag") return null
+    const names = new Set(members.filter(isActiveMember).map(member => member.uDiscDisplayName))
+    return summarizeBagTag(replayBagTags(cards, name => names.size === 0 || names.has(name)), uDiscName)
+  }, [settings?.rankingSystem, cards, members, uDiscName])
+
   // An ace opens its round: this season's on Past Results, an earlier season's on All Rounds (a Plus feature)
   const features = useFeatures(leagueId)
   const aceLink = (ace: Ace) => {
@@ -265,7 +273,7 @@ function LoggedInHome ({ user }: { user: AppUser }) {
         {activeLeagues.length > 0 && (
           <section className="homeSeason">
             <h2>Your season</h2>
-            {stats ? <SeasonTiles stats={stats} /> : (
+            {stats ? <SeasonTiles stats={stats} bagTag={bagTag} /> : (
               <div className="homeTiles">
                 {[0, 1, 2, 3, 4].map(i => <Skeleton key={i} variant="rounded" height={92} />)}
               </div>
@@ -286,14 +294,24 @@ function LoggedInHome ({ user }: { user: AppUser }) {
 
 const round1 = (value: number) => Math.round(value * 10) / 10
 
-function SeasonTiles ({ stats }: { stats: HomeStats }) {
-  const change = stats.lastChange
+function SeasonTiles ({ stats, bagTag }: { stats: HomeStats, bagTag: BagTagSummary | null }) {
+  const change = bagTag ? bagTag.lastChange : stats.lastChange
   return (
     <div className="homeTiles">
       <div className="homeTile homeTileFeature">
-        <span className="homeTileLabel">Elo</span>
-        <strong>{stats.elo !== null && stats.elo !== undefined ? Math.round(stats.elo) : "–"}</strong>
-        <small>{stats.rank ? `#${stats.rank} of ${stats.rankedPlayers}` : "Not ranked yet"}</small>
+        {bagTag ? (
+          <>
+            <span className="homeTileLabel">Bag tag</span>
+            <strong>{bagTag.tag ?? "–"}</strong>
+            <small>{bagTag.rank ? `#${bagTag.rank} of ${bagTag.players}` : "No tag yet"}</small>
+          </>
+        ) : (
+          <>
+            <span className="homeTileLabel">Elo</span>
+            <strong>{stats.elo !== null && stats.elo !== undefined ? Math.round(stats.elo) : "–"}</strong>
+            <small>{stats.rank ? `#${stats.rank} of ${stats.rankedPlayers}` : "Not ranked yet"}</small>
+          </>
+        )}
       </div>
       {stats.handicaps && (
         <div className="homeTile">
@@ -307,7 +325,7 @@ function SeasonTiles ({ stats }: { stats: HomeStats }) {
         <strong className={change !== null && change > 0 ? "up" : change !== null && change < 0 ? "down" : ""}>
           {change === null || change === undefined ? "–" : `${change > 0 ? "+" : ""}${round1(change)}`}
         </strong>
-        <small>Elo change</small>
+        <small>{bagTag ? "Tag change" : "Elo change"}</small>
       </div>
       <div className="homeTile">
         <span className="homeTileLabel">Rounds</span>

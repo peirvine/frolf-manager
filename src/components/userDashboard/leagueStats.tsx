@@ -10,7 +10,9 @@ import useConfirm from '../confirmDialog/useConfirm'
 
 type MemberWithStats = LeagueMember & { stats: PlayerStats }
 
-export default function LeagueStats(props: { league: string }) {
+// `eloStats` is off for bag tag leagues, which don't show Elo anywhere
+export default function LeagueStats(props: { league: string, eloStats?: boolean }) {
+  const eloStats = props.eloStats !== false
   const { notify, confirmDialog } = useConfirm()
   const [stats, setStats] = useState<LeagueStatsData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -112,36 +114,40 @@ export default function LeagueStats(props: { league: string }) {
                   <div key={course.course}>{course.course} <small>{round1(course.highestStrokesPerHole)} strokes/hole</small></div>
                 )) : <small>–</small>}
               </div>
-              <div className="statTile">
-                <span className="statLabel">Most Average Player</span>
-                {stats.mostAveragePlayer.length > 0 ? stats.mostAveragePlayer.map(player => (
-                  <div key={player.player}>{player.player} <small>{round1(player.elo)} Elo</small></div>
-                )) : <small>–</small>}
-              </div>
-              <div className="statTile">
-                <span className="statLabel">Most Improved</span>
-                {stats.mostImproved.length > 0 ? stats.mostImproved.map(player => (
-                  <div key={player.player}>{player.player} <small>+{round1(player.change)} Elo ({Math.round(player.from)} → {Math.round(player.to)})</small></div>
-                )) : <small>–</small>}
-              </div>
-              <div className="statTile">
-                <span className="statLabel">Biggest Drop</span>
-                {stats.biggestDrop.length > 0 ? stats.biggestDrop.map(player => (
-                  <div key={player.player}>{player.player} <small>-{round1(player.change)} Elo ({Math.round(player.from)} → {Math.round(player.to)})</small></div>
-                )) : <small>–</small>}
-              </div>
-              <div className="statTile">
-                <span className="statLabel">Most Consistent</span>
-                {stats.mostConsistent.length > 0 ? stats.mostConsistent.map(player => (
-                  <div key={player.player}>{player.player} <small>±{round1(player.spread)} Elo per round</small></div>
-                )) : <small>Needs 3+ rounds</small>}
-              </div>
-              <div className="statTile">
-                <span className="statLabel">Least Consistent</span>
-                {stats.leastConsistent.length > 0 ? stats.leastConsistent.map(player => (
-                  <div key={player.player}>{player.player} <small>±{round1(player.spread)} Elo per round</small></div>
-                )) : <small>Needs 3+ rounds</small>}
-              </div>
+              {eloStats && (
+                <>
+                  <div className="statTile">
+                    <span className="statLabel">Most Average Player</span>
+                    {stats.mostAveragePlayer.length > 0 ? stats.mostAveragePlayer.map(player => (
+                      <div key={player.player}>{player.player} <small>{round1(player.elo)} Elo</small></div>
+                    )) : <small>–</small>}
+                  </div>
+                  <div className="statTile">
+                    <span className="statLabel">Most Improved</span>
+                    {stats.mostImproved.length > 0 ? stats.mostImproved.map(player => (
+                      <div key={player.player}>{player.player} <small>+{round1(player.change)} Elo ({Math.round(player.from)} → {Math.round(player.to)})</small></div>
+                    )) : <small>–</small>}
+                  </div>
+                  <div className="statTile">
+                    <span className="statLabel">Biggest Drop</span>
+                    {stats.biggestDrop.length > 0 ? stats.biggestDrop.map(player => (
+                      <div key={player.player}>{player.player} <small>-{round1(player.change)} Elo ({Math.round(player.from)} → {Math.round(player.to)})</small></div>
+                    )) : <small>–</small>}
+                  </div>
+                  <div className="statTile">
+                    <span className="statLabel">Most Consistent</span>
+                    {stats.mostConsistent.length > 0 ? stats.mostConsistent.map(player => (
+                      <div key={player.player}>{player.player} <small>±{round1(player.spread)} Elo per round</small></div>
+                    )) : <small>Needs 3+ rounds</small>}
+                  </div>
+                  <div className="statTile">
+                    <span className="statLabel">Least Consistent</span>
+                    {stats.leastConsistent.length > 0 ? stats.leastConsistent.map(player => (
+                      <div key={player.player}>{player.player} <small>±{round1(player.spread)} Elo per round</small></div>
+                    )) : <small>Needs 3+ rounds</small>}
+                  </div>
+                </>
+              )}
               {stats.hats && (
                 <div className="statTile">
                   <span className="statLabel">Most Hats</span>

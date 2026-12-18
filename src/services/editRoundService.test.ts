@@ -165,7 +165,7 @@ describe("rebuildSeason", () => {
   test("reports which round couldn't be scored", async () => {
     await playSeason(ROUNDS.slice(0, 1))
     db.fail("writeEloTracking")
-    expect((await rebuildSeason("maftb", SEASON)).message).toMatch(/^Error calculating Elo for Bryant Lake Park/)
+    expect((await rebuildSeason("maftb", SEASON)).message).toMatch(/^Error calculating rankings for Bryant Lake Park/)
   })
 
   test("replays rounds in the order they were played, not the order they were added", async () => {

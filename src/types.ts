@@ -118,6 +118,8 @@ export interface LeagueInfo {
   isPreSeason?: boolean
   doinkFund?: boolean
   handicaps?: boolean
+  // How the rankings page orders players; leagues that never chose use Elo
+  rankingSystem?: "elo" | "bagTag"
   blurb?: string
   icon?: string | null
   suspended?: boolean

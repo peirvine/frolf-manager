@@ -271,6 +271,17 @@
     }
   }
 
+  .rankingModes {
+    small {
+      opacity: 0.7;
+    }
+
+    // The description sits under its option, in line with the option's label
+    .MuiRadioGroup-root small {
+      margin: -6px 0 8px 32px;
+    }
+  }
+
   .dangerCard {
     display: flex;
     align-items: center;

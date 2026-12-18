@@ -97,7 +97,7 @@ export const rebuildSeason = async (league: string, season: Season): Promise<Res
   // Must be sequential: each card reads the Elo state written by the one before it.
   for (const [key, card] of ordered) {
     const res = await calculateElo(cardFromStored(card), season, league)
-    if (!res) return { code: "error", message: `Error calculating Elo for ${card.Course} (${key})` }
+    if (!res) return { code: "error", message: `Error calculating rankings for ${card.Course} (${key})` }
 
     // Ratings changed, so the lowest-rated player on this card may have too
     const hatsOk = await changeHatWinners(league, card.hatWinners || [], res.hatWinners)

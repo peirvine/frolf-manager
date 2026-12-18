@@ -22,10 +22,12 @@ test("with billing on, features follow the plan", () => {
   expect(leagueHasFeature({ plan: "free" }, "leagueHistory", true)).toBe(false)
   expect(leagueHasFeature({ plan: "plus" }, "pastSeasons", true)).toBe(true)
   expect(leagueHasFeature({ plan: "plus" }, "handicaps", true)).toBe(true)
+  expect(leagueHasFeature({ plan: "free" }, "rankingComparison", true)).toBe(false)
+  expect(leagueHasFeature({ plan: "plus" }, "rankingComparison", true)).toBe(true)
 })
 
 test("a founding league gets everything, and the plan is never offered for sale", () => {
-  for (const feature of ["pastSeasons", "leagueHistory", "doinkFund", "handicaps", "hats", "customRules", "treasury"] as const) {
+  for (const feature of ["pastSeasons", "leagueHistory", "doinkFund", "handicaps", "hats", "customRules", "treasury", "rankingComparison"] as const) {
     expect(leagueHasFeature({ plan: "founding" }, feature, true)).toBe(true)
   }
   expect(PLANS.find(plan => plan.id === "founding")).toBeTruthy()

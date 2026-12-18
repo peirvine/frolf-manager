@@ -13,7 +13,7 @@ const SECTIONS = [
     questions: [
       {
         q: "What is Disc Golf Manager?",
-        a: <>DGM runs a disc golf league in one place: paste in your UDisc scorecards and it keeps the scores, player stats, Elo rankings, doink fund and season history up to date. See <Link to="/about">About DGM</Link> for the full story.</>,
+        a: <>DGM runs a disc golf league in one place: paste in your UDisc scorecards and it keeps the scores, player stats, rankings (Elo or bag tags), doink fund and season history up to date. See <Link to="/about">About DGM</Link> for the full story.</>,
       },
       {
         q: "How do I sign up?",
@@ -66,7 +66,7 @@ const SECTIONS = [
       },
       {
         q: "What does \"(Off-Season)\" mean on a round?",
-        a: "While a league is in off-season mode, new rounds are saved but don't change the season's Elo rankings. They still count toward handicaps.",
+        a: "While a league is in off-season mode, new rounds are saved but don't change the season's rankings, whether the league ranks by Elo or bag tags. They still count toward handicaps.",
       },
       {
         q: "I entered a wrong score. Can it be fixed?",
@@ -82,12 +82,28 @@ const SECTIONS = [
         a: <>Players have an Elo rating that goes up when they beat expectations on a card and down when they don't, based on the strength of the other players there. Recent rounds count the most. There's a longer explanation at the bottom of the <Link to="/rankings">Rankings</Link> page.</>,
       },
       {
+        q: "Can my league rank by bag tags instead of Elo?",
+        a: <>Yes. A league admin picks the ranking system in Manage League, under settings. In bag tag mode the <Link to="/rankings">Rankings</Link> page, the home page and Simulate a round all show bag tags instead of Elo. Elo is still worked out behind the scenes, so you can switch back at any time without losing anything.</>,
+      },
+      {
+        q: "How do bag tags work?",
+        a: "Every player holds a numbered tag, and tag 1 is the best. After a round, the players on the card put their tags together and hand them back out by finishing order, so the winner takes the lowest number of the group. Players tied on a card keep their tags. A new player starts with the next free number. Off-season rounds don't move tags, and people who have left the league aren't ranked.",
+      },
+      {
+        q: "What do the Previous and Change columns on the bag tag rankings mean?",
+        a: "Previous is the tag each player held before the latest round, and Change is how many places they moved: green arrows are up towards tag 1, red are down, and a player on their first round shows as New. Tap a player to see their tag round by round.",
+      },
+      {
+        q: "Can I compare Elo and bag tag rankings?",
+        a: "Yes, with the Plus plan. The rankings page shows a table with each player's bag tag, Elo rank and rating side by side, and how many places apart the two are.",
+      },
+      {
         q: "Why did my ranking change when I didn't play?",
         a: "Ratings move when anyone's round is added, edited or deleted, because every round builds on the ones before it. Correcting an old card recalculates everything after it.",
       },
       {
         q: "What are the arrows next to the ratings?",
-        a: "They show how much a player's rating changed on the latest round, with bigger arrows for bigger jumps or drops.",
+        a: "They show how much a player's rating changed on the latest round, with bigger arrows for bigger jumps or drops. In bag tag mode they show how many places the tag moved instead.",
       },
       {
         q: "What are handicaps?",
@@ -95,7 +111,7 @@ const SECTIONS = [
       },
       {
         q: "Can I see how a round would change the rankings first?",
-        a: "Yes. League members can use Simulate a round from the Dashboard. Enter par, the number of holes and a few scores, and it shows where everyone would land. Nothing is saved.",
+        a: "Yes. League members can use Simulate a round from the Dashboard. Enter par, the number of holes and a few scores, and it shows where everyone would land, using Elo or bag tags depending on your league's ranking system. Only current members are listed, nothing is saved, and you can share the results as an image.",
       },
     ],
   },
@@ -146,11 +162,11 @@ const SECTIONS = [
     questions: [
       {
         q: "Does DGM cost anything?",
-        a: "The Free plan runs a league's current season at no cost: Elo rankings, adding rounds from UDisc, the current season's round history, and starting new seasons whenever you like. Plus is $5/month, or $50/year (two months free), and the price covers the whole league, not each player.",
+        a: "The Free plan runs a league's current season at no cost: Elo or bag tag rankings, adding rounds from UDisc, the current season's round history, and starting new seasons whenever you like. Plus is $5/month, or $50/year (two months free), and the price covers the whole league, not each player.",
       },
       {
         q: "What do I get with Plus?",
-        a: "Everything in Free, plus opening past seasons' rounds, league history and season-end summaries, handicaps, the doink fund, hat tracking, league treasury tracking, and your league's own rules and description. A league on Free keeps its past seasons; they're just locked until it upgrades.",
+        a: "Everything in Free, plus opening past seasons' rounds, league history and season-end summaries, handicaps, the doink fund, hat tracking, league treasury tracking, the Elo and bag tag ranking comparison, and your league's own rules and description. A league on Free keeps its past seasons; they're just locked until it upgrades.",
       },
       {
         q: "Is there a free trial?",
@@ -175,7 +191,7 @@ const SECTIONS = [
       },
       {
         q: "What can I change in Manage League?",
-        a: "League info and settings (name, blurb, icon, handicaps, off-season mode and whether you're accepting players), league history and rules, players, doinks and expenses, rounds, and the tournament host. Money is tracked separately, under Treasury on your Dashboard.",
+        a: "League info and settings (name, blurb, icon, ranking system, handicaps, off-season mode and whether you're accepting players), league history and rules, players, doinks and expenses, rounds, and the tournament host. Money is tracked separately, under Treasury on your Dashboard.",
       },
       {
         q: "Who can create or lock a scheduled round?",

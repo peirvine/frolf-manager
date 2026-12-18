@@ -1,9 +1,14 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Navigate, useLocation, Link } from "react-router-dom";
 import { Button, TextField, LinearProgress } from '@mui/material';
 import ScienceIcon from '@mui/icons-material/Science';
-import { getLeagueMembers, getLeagueSettings } from '../../../firebase';
+import ShareIcon from '@mui/icons-material/Share';
+import { shareImage } from '../../../services/shareImage';
+import { getLeagueMembers, getLeagueSettings, getScorecards } from '../../../firebase';
 import DisplaySimulatedRankings from './displaySimulatedRankings';
+import DisplaySimulatedBagTags, { type SimulatedBagTags } from './displaySimulatedBagTags';
+import { isActiveMember } from '../../../services/members';
+import { rankingSystemOf, replayBagTags } from '../../../services/bagTagService';
 import { calculateElo } from '../../../services/eloService';
 import type { ManagedLeague } from '../manageLeague';
 import type { SimulatedRankings } from './displaySimulatedRankings';
@@ -20,13 +25,16 @@ export default function SimulateRound() {
   const [ par, setPar ] = useState("54")
   const [ holes, setHoles ] = useState("18")
   const [ result, setResult ] = useState<SimulatedRankings | null>(null)
+  const [ bagTagResult, setBagTagResult ] = useState<SimulatedBagTags | null>(null)
   const [ error, setError ] = useState("")
+  const resultsRef = useRef<HTMLDivElement | null>(null)
 
   useEffect(() => {
     if (!state) return
     const getData = async () => {
       const [members, settings] = await Promise.all([getLeagueMembers(state.leagueId), getLeagueSettings(state.leagueId)])
-      setLeagueMembers((Array.isArray(members) ? members : []).filter(member => member?.uDiscDisplayName))
+      // People removed from the league aren't part of the rankings, so they aren't offered
+      setLeagueMembers((Array.isArray(members) ? members : []).filter(member => member?.uDiscDisplayName && isActiveMember(member)))
       setLeagueSettings(settings === "error" ? {} : settings)
     }
     getData()
@@ -63,18 +71,45 @@ export default function SimulateRound() {
     }
     setError("")
     setLoading(true)
+    setResult(null)
+    setBagTagResult(null)
+    if (rankingSystemOf(leagueSettings.rankingSystem) === "bagTag") {
+      const cards = await getScorecards(state.leagueId, leagueSettings.currentSeason)
+      if (!cards) {
+        setError("Couldn't read the season's rounds. Try again.")
+      } else {
+        // The simulated round is played last, so the tags going into it are the replay's `previous`
+        const card = buildCard()
+        const names = new Set(leagueMembers.map(member => member.uDiscDisplayName))
+        const { tags, previous } = replayBagTags({ ...cards, simulated: { Course: card.course, Layout: card.layout, Par: card.par, Date: "2999-12-31 2359", Players: card.playerArray } }, name => names.size === 0 || names.has(name))
+        setBagTagResult({ tags, previous, scores: Object.fromEntries(enteredScores) })
+      }
+      setLoading(false)
+      return
+    }
     const response = await calculateElo(buildCard(), leagueSettings.currentSeason, state.leagueId, true)
     if (response) {
-      setResult({ ratings: response.currentElo, deltas: response.delta, roundRatings: response.prettyElo.players })
+      const inLeague = (player: string) => leagueMembers.some(member => member.uDiscDisplayName === player)
+      setResult({ ratings: Object.fromEntries(Object.entries(response.currentElo).filter(([player]) => inLeague(player))), deltas: response.delta, roundRatings: response.prettyElo.players })
     } else {
       setError("Couldn't simulate that round. Check the scores and try again.")
     }
     setLoading(false)
   }
 
+  const share = async () => {
+    if (!resultsRef.current) return
+    try {
+      await shareImage(resultsRef.current, `${state.leagueName}-simulated-round.png`.replace(/\s+/g, "-"))
+    } catch {
+      setError("Couldn't make an image to share. Try again.")
+    }
+  }
+
   const clear = () => {
     setScores({})
     setResult(null)
+    setBagTagResult(null)
     setError("")
   }
 
@@ -122,8 +157,15 @@ export default function SimulateRound() {
 
         <section className="pageCard simResults">
           <h2>Results</h2>
-          {loading ? <LinearProgress /> : result ? (
-            <DisplaySimulatedRankings {...result} />
+          {loading ? <LinearProgress /> : result || bagTagResult ? (
+            <>
+              {/* Only this part is shared as the picture */}
+              <div ref={resultsRef} className="simShare">
+                <h3>{state.leagueName}: simulated round</h3>
+                {bagTagResult ? <DisplaySimulatedBagTags {...bagTagResult} /> : result && <DisplaySimulatedRankings {...result} />}
+              </div>
+              <Button variant="outlined" startIcon={<ShareIcon />} onClick={share}>Share results</Button>
+            </>
           ) : (
             <p className="simEmpty">Enter some scores and hit <strong>Simulate Round</strong> to see where everyone would land.</p>
           )}
