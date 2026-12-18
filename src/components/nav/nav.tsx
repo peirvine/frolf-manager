@@ -39,6 +39,7 @@ const pricingPage: Page = { display: 'Pricing', route: "/pricing" }
 const memberPages: Page[] = [
   { display: 'League History', route: "/aboutLeague" },
   { display: 'Rankings', route: "/rankings" },
+  { display: 'Stats', route: "/stats" },
   { display: 'Scorecards', route: "/scorecards" },
   { display: 'Doink Fund', route: "/doink" },
 ]
@@ -50,6 +51,7 @@ const mobileMemberPages: Page[] = [
   { display: 'Add Scorecard', route: "/add" },
   { display: 'Scheduled Rounds', route: "/rounds" },
   { display: 'Rankings', route: "/rankings" },
+  { display: 'Stats', route: "/stats" },
   { display: 'Scorecards', route: "/scorecards" },
   { display: 'Disc Charger', route: "/discCharger" },
   { display: 'League History', route: "/aboutLeague" },

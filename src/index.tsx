@@ -30,6 +30,7 @@ const Pricing = lazy(() => import('./components/pricing/pricing'))
 const Terms = lazy(() => import('./components/legal/terms'))
 const Privacy = lazy(() => import('./components/legal/privacy'))
 const DiscCharger = lazy(() => import('./components/discCharger/discCharger'))
+const Stats = lazy(() => import('./components/stats/stats'))
 const DetailedRankings = lazy(() => import('./components/rankings/detailedRankings/detailedRankings'))
 const root = ReactDOM.createRoot(
   document.getElementById('root') as HTMLElement
@@ -88,6 +89,10 @@ const router = createBrowserRouter([
       {
         path: "/rankings/detailedRankings",
         element: <DetailedRankings />,
+      },
+      {
+        path: "/stats",
+        element: <Stats />,
       },
       {
         path: "/admin",

@@ -121,7 +121,7 @@ export const getEloStats = (histories: EloHistories | 'null' | undefined | null)
 const MIN_ROUNDS_FOR_CONSISTENCY = 3
 
 // The player's current Elo after each of their rounds, oldest first (replays the weighted average one round at a time)
-const getEloTimeline = (history: number[]): number[] => {
+export const getEloTimeline = (history: number[]): number[] => {
   const oldestFirst = [...history].reverse()
   const timeline: number[] = []
   for (let n = 2; n <= oldestFirst.length; n++) {

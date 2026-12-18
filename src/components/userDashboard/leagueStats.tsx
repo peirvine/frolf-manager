@@ -7,6 +7,7 @@ import { toBlob } from 'html-to-image';
 import { AceAwards } from '../aceAward/aceAward';
 import type { LeagueMember, LeagueStats as LeagueStatsData, PlayerStats } from '../../types';
 import useConfirm from '../confirmDialog/useConfirm'
+import './leagueStats.scss'
 
 type MemberWithStats = LeagueMember & { stats: PlayerStats }
 
