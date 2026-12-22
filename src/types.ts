@@ -43,6 +43,7 @@ export type MembershipStatus =
   | "Removed, you may reapply"
   | "Memership Denied"
   | "Banned from the League"
+  | "Invited"
 
 // A league on a person's own record (users/<name uid>/leagues)
 export interface UserLeagueEntry {

@@ -78,7 +78,7 @@ function Section ({ title, fileName, className = '', children }: { title: string
     <section className={`statsCard ${className}`} ref={ref}>
       <h3>{title}</h3>
       {children}
-      <ShareButton target={ref} fileName={fileName} label="Share Stats" />
+      <ShareButton target={ref} fileName={fileName} label={`Share ${title}`} />
     </section>
   )
 }

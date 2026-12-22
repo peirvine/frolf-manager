@@ -1,23 +1,22 @@
-import { createRequire } from 'node:module'
+import './options.ts'
 import { onCall, onRequest, HttpsError } from 'firebase-functions/v2/https'
 import { onSchedule } from 'firebase-functions/v2/scheduler'
 import { defineSecret, defineString } from 'firebase-functions/params'
 import type Stripe from 'stripe'
-import { TRIAL_DAYS, fromSubscription, planToSave, expired, canChangePlan, type BillingSummary, type PlanId, type Prices } from './billing.ts'
+import { TRIAL_DAYS, fromSubscription, planToSave, expired, canChangePlan, concerns, type BillingSummary, type PlanId, type Prices } from './billing.ts'
 import { db, read, requireLeagueAdmin, requireSiteAdmin, requireLeague, type Data } from './access.ts'
+import { STRIPE_SECRET_KEY, stripeClient, liveSubscriptions } from './stripe.ts'
 
 // League, membership and site-admin functions live in their own files
 export * from './leagueFunctions.ts'
 export * from './siteFunctions.ts'
-
-const require = createRequire(import.meta.url)
+export { auditTreasury, auditDoinkFund, auditDoinkLimit, auditScorecards } from './audit.ts'
 
 // Stripe billing for leagues: one subscription per league. The browser never changes a league's plan; the webhook
 // below does, from what Stripe reports. Set these before deploying (test-mode keys first):
 //   firebase functions:secrets:set STRIPE_SECRET_KEY
 //   firebase functions:secrets:set STRIPE_WEBHOOK_SECRET
 // and PRICE_PLUS_MONTHLY / PRICE_PLUS_YEARLY (the Stripe price ids) and SITE_URL in functions/.env.
-const STRIPE_SECRET_KEY = defineSecret('STRIPE_SECRET_KEY')
 const STRIPE_WEBHOOK_SECRET = defineSecret('STRIPE_WEBHOOK_SECRET')
 const PRICE_PLUS_MONTHLY = defineString('PRICE_PLUS_MONTHLY')
 const PRICE_PLUS_YEARLY = defineString('PRICE_PLUS_YEARLY')
@@ -35,11 +34,6 @@ interface LeagueBilling {
   hadTrial?: boolean
 }
 
-// Stripe is loaded on first use, like firebase-admin, to keep the functions quick to load
-const stripeClient = (): Stripe => {
-  const { default: StripeClient } = require('stripe') as typeof import('stripe')
-  return new StripeClient(STRIPE_SECRET_KEY.value())
-}
 // Just the site's address, whatever was typed into SITE_URL (a path or trailing slash would double up in the return links)
 const siteUrl = (): string => new URL(SITE_URL.value()).origin
 const prices = (): Prices => ({ plusMonthly: PRICE_PLUS_MONTHLY.value(), plusYearly: PRICE_PLUS_YEARLY.value() })
@@ -82,6 +76,9 @@ export const createCheckoutSession = onCall<Data>({ secrets: [STRIPE_SECRET_KEY]
   const stripe = stripeClient()
   const billing = (await read<LeagueBilling>(`${league}/billing`)) || {}
   const customer = await customerFor(stripe, league, auth?.token.email)
+  if ((await stripeCall('subscriptions', () => liveSubscriptions(stripe, customer))).some(({ status }) => status !== 'incomplete')) {
+    throw new HttpsError('failed-precondition', 'This league already has a subscription. Use Manage billing to change it.')
+  }
   // A league only gets the trial once
   const trial = billing.hadTrial ? {} : { trial_period_days: TRIAL_DAYS }
 
@@ -99,7 +96,7 @@ export const createCheckoutSession = onCall<Data>({ secrets: [STRIPE_SECRET_KEY]
 })
 
 export const createPortalSession = onCall<Data>({ secrets: [STRIPE_SECRET_KEY] }, async ({ auth, data }) => {
-  const league = await requireLeagueAdmin(auth, data?.league)
+  const league = await requireLeagueAdmin(auth, data?.league, { allowSuspended: true })
   const customer = await read<string>(`${league}/billing/customerId`)
   if (!customer) throw new HttpsError('failed-precondition', 'This league has no billing yet.')
   const session = await stripeCall('portal', () => stripeClient().billingPortal.sessions.create({ customer, return_url: `${siteUrl()}/dashboard` }))
@@ -122,8 +119,11 @@ const idOf = (customer: string | { id: string }): string => (typeof customer ===
 
 // Saves what Stripe says about a subscription onto the league. Safe to run more than once for the same event.
 const applySubscription = async (subscription: Stripe.Subscription, league: string, purchase = false): Promise<void> => {
+  // A deleted league gets nothing written back
+  if (!(await read(`leagueIndex/${league}`))) return
   const info = (await read<LeagueInfo>(`${league}/info`)) || {}
   const billing = (await read<LeagueBilling>(`${league}/billing`)) || {}
+  if (!concerns(billing, { id: subscription.id, customer: idOf(subscription.customer), status: subscription.status }, purchase)) return
   const result = fromSubscription(subscription, prices(), info.billingSummary || {})
 
   await db().ref(`${league}/billing`).update({
@@ -168,8 +168,9 @@ export const stripeWebhook = onRequest({ secrets: [STRIPE_SECRET_KEY, STRIPE_WEB
         if (league) await applySubscription(subscription, league, true)
       }
     } else if (event.type.startsWith('customer.subscription.')) {
-      // Every customer.subscription.* event carries the subscription
-      const subscription = event.data.object as Stripe.Subscription
+      // Every customer.subscription.* event carries the subscription. It's read again, since events can arrive out of
+      // order and the one in hand may be out of date.
+      const subscription = await stripe.subscriptions.retrieve((event.data.object as Stripe.Subscription).id)
       const league = await leagueOf(stripe, subscription)
       if (league) await applySubscription(subscription, league)
     }

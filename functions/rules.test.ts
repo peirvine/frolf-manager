@@ -1,6 +1,7 @@
 // Tests for ../database.rules.json against the database emulator. Run from the project folder with:
 //   npm run test:rules
 import test from 'node:test'
+import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { initializeTestEnvironment, assertSucceeds, assertFails, type RulesTestEnvironment } from '@firebase/rules-unit-testing'
@@ -65,7 +66,11 @@ test('signed out: only the site settings can be read', async () => {
 test('signed in but in no league: can find leagues, not read or change one', async () => {
   const db = as(CAROL)
   await assertSucceeds(db.ref('leagueIndex').get())
-  await assertSucceeds(db.ref('lg/info').get())
+  await assertSucceeds(db.ref('lg/info/acceptingPlayers').get())
+  await assertSucceeds(db.ref('lg/info/currentSeason').get())
+  await assertFails(db.ref('lg/info').get())
+  await assertFails(db.ref('lg/info/billingSummary').get())
+  await assertFails(db.ref('lg').get())
   await assertFails(db.ref('lg/players').get())
   await assertFails(db.ref('lg/scorecards').get())
   await assertFails(db.ref('lg/scorecards/Season 1/new1').set({ Course: 'x' }))
@@ -134,15 +139,15 @@ test('a member reads the league and adds rounds, but cannot change or remove one
   await assertFails(db.ref('lg/scorecards/Season 1/card1').set({ Course: 'Edited' }))
   await assertFails(db.ref('lg/scorecards/Season 1/card1').remove())
   await assertFails(db.ref('lg/scorecards/Season 1').remove())
-  await assertSucceeds(db.ref('lg/currentElo/Season 1').set({ Bob: 1010 }))
-  await assertSucceeds(db.ref('lg/eloDelta/Season 1').set({ Bob: 10 }))
+  await assertSucceeds(db.ref('lg/currentElo/Season 1').update({ Bob: 1010 }))
+  await assertSucceeds(db.ref('lg/eloDelta/Season 1').update({ Bob: 10 }))
   await assertSucceeds(db.ref('lg/eloTracking/Season 1/x').set({ a: 1 }))
   await assertSucceeds(db.ref('lg/eloGraphData/Season 1/x').set({ a: 1 }))
   await assertSucceeds(db.ref('lg/playerEloHistory/Season 1/Bob').set([1000]))
   await assertSucceeds(db.ref('lg/stats/Season 1').set({ a: 1 }))
   await assertSucceeds(db.ref('lg/hatCount/Bob').transaction((count: number | null) => (count || 0) + 1))
   await assertSucceeds(db.ref('lg/handicaps').set({ version: 3 }))
-  await assertSucceeds(db.ref('lg/doinkfund/players/0/doinks').set(2))
+  await assertSucceeds(db.ref('lg/doinkfund/players/0/doinks').set(1))
   await assertSucceeds(Promise.resolve(db.ref('lg/doinkfund/players').push({ uid: BOB, doinks: 0 })))
   await assertFails(Promise.resolve(db.ref('lg/doinkfund/expenses').push({ amount: 5 })))
   await assertFails(db.ref('lg/doinkfund/maxDoink').set(1))
@@ -243,4 +248,100 @@ test('money: treasurers and admins write it, other members only read it', async 
   // Nobody can make themselves treasurer, and the role doesn't make someone an admin
   await assertFails(bob.ref(`lg/treasurers/${BOB}`).set(true))
   await assertFails(tina.ref('lg/info/blurb').set('hi'))
+})
+
+const seedMore = (data: Record<string, unknown>) => env.withSecurityRulesDisabled(async (context) => {
+  await context.database().ref().update(data)
+})
+
+test('a member cannot remove or replace the data worked out from rounds', async () => {
+  await seedMore({
+    'lg/currentElo/Season 1': { Alice: 1000, Bob: 1000 }, 'lg/playerEloHistory/Season 1/Alice': [1000],
+    'lg/eloTracking/Season 1/old': { a: 1 }, 'lg/eloGraphData/Season 1/old': { a: 1 }, 'lg/stats/Season 1': { a: 1 },
+    'lg/hatCount/Alice': 4, 'lg/handicaps': { version: 3 }, 'lg/aces/Season 1/card1': [{ hole: '3' }], 'lg/scorecards/Season 1/card1/hatWinners': ['Alice'],
+  })
+  const db = as(BOB)
+  for (const path of ['currentElo', 'currentElo/Season 1', 'currentElo/Season 1/Alice', 'eloDelta', 'playerEloHistory', 'playerEloHistory/Season 1', 'eloTracking', 'eloTracking/Season 1/old', 'eloGraphData/Season 1/old', 'stats', 'stats/Season 1', 'hatCount', 'hatCount/Alice', 'handicaps', 'aces', 'scorecards/Season 1/card1/hatWinners']) {
+    await assertFails(db.ref(`lg/${path}`).remove())
+  }
+  await assertFails(db.ref('lg/currentElo/Season 1').set({ Bob: 5000 }))
+  await assertFails(db.ref('lg/eloTracking/Season 1/old').set({ a: 2 }))
+  await assertFails(db.ref('lg/hatCount/Alice').set(0))
+  await assertFails(db.ref('lg/scorecards/Season 1/card1/hatWinners').set(['Bob']))
+  await assertFails(db.ref('lg/scorecards/Season 1/ghost/hatWinners').set(['Bob']))
+  await assertSucceeds(db.ref('lg/hatCount/Alice').set(5))
+  await assertSucceeds(as(ALICE).ref('lg/currentElo/Season 1').set({ Bob: 1000 }))
+  await assertSucceeds(as(ALICE).ref('lg/hatCount').remove())
+})
+
+test('doinks: members count their own one at a time; only treasurers and admins change balances freely', async () => {
+  await seedMore({ 'lg/doinkfund/players': [{ uid: ALICE, doinks: 9, roundDoinks: 2 }, { uid: BOB, doinks: 5 }] })
+  const db = as(BOB)
+  await assertSucceeds(db.ref('lg/doinkfund/players/1').update({ doinks: 6, roundDoinks: 1 }))
+  await assertSucceeds(db.ref('lg/doinkfund/players/1/doinks').set(5))
+  await assertFails(db.ref('lg/doinkfund/players/1/doinks').set(0))
+  await assertFails(db.ref('lg/doinkfund/players/0/doinks').set(8))
+  await assertFails(db.ref('lg/doinkfund/players/1/uid').set(ALICE))
+  await assertFails(db.ref('lg/doinkfund/players/1').remove())
+  await assertFails(db.ref('lg/doinkfund/players').set([]))
+  await assertFails(Promise.resolve(db.ref('lg/doinkfund/players').push({ uid: ALICE, doinks: 0 })))
+  await assertFails(Promise.resolve(db.ref('lg/doinkfund/players').push({ uid: BOB, doinks: -5 })))
+  // a card takes the waiting doinks off the others on it, never adds to them
+  await assertFails(db.ref('lg/doinkfund/players/0/roundDoinks').set(3))
+  await assertSucceeds(db.ref('lg/doinkfund/players').update({ '0/roundDoinks': 0 }))
+  await assertSucceeds(as(ALICE).ref('lg/doinkfund/players/1/doinks').set(0))
+})
+
+test('a suspended league is closed to everyone in it', async () => {
+  await seedMore({ 'lg/info/suspended': true })
+  for (const uid of [ALICE, BOB]) {
+    await assertFails(as(uid).ref('lg/players').get())
+    await assertFails(as(uid).ref('lg/scorecards').get())
+    await assertFails(as(uid).ref('lg/scorecards/Season 1/new1').set({ Course: 'x' }))
+    await assertSucceeds(as(uid).ref('lg/info/suspended').get())
+  }
+  await assertFails(as(ALICE).ref('lg/info/blurb').set('x'))
+  await assertFails(as(ALICE).ref('lg/treasury/fees/f1').set({ a: 1 }))
+  await assertSucceeds(as(OWNER).ref('lg/players').get())
+})
+
+test('with billing on, a free league cannot use paid features', async () => {
+  await seedMore({ 'siteSettings/billingEnabled': true })
+  const db = as(ALICE)
+  await assertFails(db.ref('lg/treasury/fees/f1').set({ a: 1 }))
+  await assertFails(db.ref('lg/doinkfund/maxDoink').set(10))
+  await assertFails(db.ref('lg/info/handicaps').set(true))
+  await assertFails(db.ref('lg/info').update({ doinkFund: true }))
+  await assertFails(db.ref('lg/info/leagueHistory/Season 1').set({ a: 1 }))
+  await assertFails(Promise.resolve(db.ref('lg/info/leagueRules').push('rule')))
+  await assertSucceeds(db.ref('lg/info').update({ blurb: 'Hi', handicaps: false, doinkFund: false }))
+  // settings left on from a paid plan don't stop the rest being saved
+  await seedMore({ 'lg/info/handicaps': true })
+  await assertSucceeds(db.ref('lg/info').update({ blurb: 'Hello', handicaps: true }))
+  await seedMore({ 'lg/info/plan': 'plus' })
+  await assertSucceeds(db.ref('lg/treasury/fees/f1').set({ a: 1 }))
+  await assertSucceeds(db.ref('lg/info/doinkFund').set(true))
+})
+
+test("a person's own fields are checked for type and size", async () => {
+  const db = as(CAROL)
+  const own = `users/Carol ${CAROL}`
+  await assertFails(db.ref(`${own}/name`).set({ nested: true }))
+  await assertFails(db.ref(`${own}/uDiscDisplayName`).set('x'.repeat(101)))
+  await assertFails(db.ref(`${own}/uDiscAliases`).set({ other: 'x' }))
+  await assertSucceeds(db.ref(`${own}/uDiscAliases`).set({ event: 'C' }))
+  await assertSucceeds(db.ref(`${own}/favoriteLeague`).set(null))
+})
+
+test('the transaction and increments the app uses are allowed', async () => {
+  await seedMore({ 'lg/hatCount/Alice': 4, 'lg/doinkfund/players': [{ uid: ALICE, doinks: 9, roundDoinks: 3 }, { uid: BOB, doinks: 5 }] })
+  const db = as(BOB)
+  // what ServerValue.increment sends
+  const increment = (by: number) => ({ '.sv': { increment: by } })
+  // a hat for someone who already has some: the first guess the client makes is that there are none
+  await assertSucceeds(db.ref('lg/hatCount/Alice').transaction((count: number | null) => (count || 0) + 1))
+  assert.equal((await db.ref('lg/hatCount/Alice').get()).val(), 5)
+  await assertSucceeds(db.ref('lg/doinkfund/players/1').update({ doinks: 6, roundDoinks: increment(1) }))
+  await assertSucceeds(db.ref('lg/doinkfund/players').update({ '0/roundDoinks': increment(-3), '1/roundDoinks': increment(-1) }))
+  await assertFails(db.ref('lg/doinkfund/players/0/roundDoinks').set(increment(1)))
 })

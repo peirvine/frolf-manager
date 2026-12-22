@@ -2,6 +2,7 @@ import { createRequire } from 'node:module'
 import { HttpsError, type CallableRequest } from 'firebase-functions/v2/https'
 import type { App } from 'firebase-admin/app'
 import type { Database } from 'firebase-admin/database'
+import type { Auth as AdminAuth } from 'firebase-admin/auth'
 import { memberList, roleFor, rolesOf, treasurersOf, withLeagueEntry, type LeagueEntry, type Member, type Players, type Role, type UserRecord } from './membership.ts'
 import { eloSeedWrites } from './seeding.ts'
 
@@ -22,12 +23,14 @@ export const PERMANENT_SITE_ADMIN_UID = "sVg8LJeG6SOuNHbIGdS5g2UVGI82"
 // firebase-admin is slow to load, so it's loaded on first use: the emulator gives up if loading the functions takes
 // too long (it does on slow disks)
 let app: App | undefined
-export const db = (): Database => {
-  const admin = require('firebase-admin') as typeof import('firebase-admin')
+const adminApp = (): App => {
+  const { initializeApp } = require('firebase-admin/app') as typeof import('firebase-admin/app')
   // DATABASE_URL (in functions/.env) is only needed if the Realtime Database isn't the project's default one
-  if (!app) app = admin.initializeApp(process.env.DATABASE_URL ? { databaseURL: process.env.DATABASE_URL } : undefined)
-  return admin.database()
+  if (!app) app = initializeApp(process.env.DATABASE_URL ? { databaseURL: process.env.DATABASE_URL } : undefined)
+  return app
 }
+export const db = (): Database => (require('firebase-admin/database') as typeof import('firebase-admin/database')).getDatabase(adminApp())
+export const authAdmin = (): AdminAuth => (require('firebase-admin/auth') as typeof import('firebase-admin/auth')).getAuth(adminApp())
 
 // The value at `path`, as the shape that path is known to hold; null when there's nothing there
 export const read = async <T = unknown>(path: string): Promise<T | null> => (await db().ref(path).get()).val() as T | null
@@ -70,11 +73,26 @@ export const roleIn = async (league: string, uid: string): Promise<Role | null> 
 )
 
 // League admins (and site admins) may run a league's admin actions. Gives back the league, now known to exist.
-export const requireLeagueAdmin = async (auth: Auth, league: unknown): Promise<string> => {
+// A suspended league is closed to its own admins, except for what `allowSuspended` lets through (managing billing).
+export const requireLeagueAdmin = async (auth: Auth, league: unknown, { allowSuspended = false } = {}): Promise<string> => {
   const uid = requireSignIn(auth)
   const id = await requireLeague(league)
-  if ((await roleIn(id, uid)) === 'Admin' || (await isSiteAdmin(uid))) return id
-  throw new HttpsError('permission-denied', 'Only league admins can do that.')
+  if (await isSiteAdmin(uid)) return id
+  if ((await roleIn(id, uid)) !== 'Admin') throw new HttpsError('permission-denied', 'Only league admins can do that.')
+  if (!allowSuspended && (await read(`${id}/info/suspended`)) === true) throw new HttpsError('failed-precondition', 'This league is suspended.')
+  return id
+}
+
+// Keeps a person to `max` goes of something within `windowMs`, so one account can't flood the database or our inbox
+export const rateLimit = async (kind: string, uid: string, max: number, windowMs: number): Promise<void> => {
+  const now = Date.now()
+  let allowed = true
+  await db().ref(`rateLimits/${kind}/${uid}`).transaction((current: number[] | null) => {
+    const recent = (current || []).filter(time => now - time < windowMs)
+    allowed = recent.length < max
+    return allowed ? [...recent, now] : recent
+  })
+  if (!allowed) throw new HttpsError('resource-exhausted', "That's a lot in a short time. Try again later.")
 }
 
 // Replaces a league's players with what `change` makes of the current list of real members. Returning undefined from
@@ -89,8 +107,18 @@ export const changePlayers = async (league: string, change: (members: Member[]) 
     return next === undefined && current === null ? null : next
   })
   const saved = result.snapshot.val() as Players
-  if (result.committed) await db().ref(league).update({ memberRoles: rolesOf(saved), treasurers: treasurersOf(saved) })
+  if (result.committed) await syncRoles(league)
   return { committed: result.committed, players: memberList(saved) }
+}
+
+// Rewrites the role maps from the players list as it is now, and again if the list changed meanwhile, so two changes at
+// once can't leave the older one's roles behind
+const syncRoles = async (league: string): Promise<void> => {
+  for (let tries = 0; tries < 5; tries++) {
+    const players = await read<Players>(`${league}/players`)
+    await db().ref(league).update({ memberRoles: rolesOf(players), treasurers: treasurersOf(players) })
+    if (JSON.stringify(await read<Players>(`${league}/players`)) === JSON.stringify(players)) return
+  }
 }
 
 // Makes sure every active member has a rating (1000) and a rating change (0) for the league's current season. It only

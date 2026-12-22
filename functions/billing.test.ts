@@ -96,3 +96,13 @@ test("the plan to save follows the subscription, including its grace week", () =
   const unknownPrice = fromSubscription(sub({ items: { data: [{ price: { id: "price_other" } }] } }), prices, {}, NOW)
   assert.equal(planToSave("active", unknownPrice, NOW), null)
 })
+
+test("only news about the league's current subscription counts", async () => {
+  const { concerns } = await import('./billing.ts')
+  const billing = { customerId: 'cus_1', subscriptionId: 'sub_new' }
+  assert.equal(concerns(billing, { id: 'sub_new', customer: 'cus_1', status: 'canceled' }), true)
+  assert.equal(concerns(billing, { id: 'sub_old', customer: 'cus_1', status: 'canceled' }), false)
+  assert.equal(concerns(billing, { id: 'sub_other', customer: 'cus_2', status: 'active' }), false)
+  assert.equal(concerns(billing, { id: 'sub_next', customer: 'cus_1', status: 'active' }), true)
+  assert.equal(concerns({}, { id: 'sub_1', customer: 'cus_9', status: 'trialing' }, true), true)
+})

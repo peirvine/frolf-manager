@@ -117,6 +117,14 @@ export const expired = (summary: BillingSummary | null | undefined, now = Date.n
   summary?.accessUntil && !isInGoodStanding(summary.status) && Date.parse(summary.accessUntil) <= now
 )
 
+// Whether news about a subscription is about what this league is paying for now: not another customer's, and not an
+// old subscription ending after a new one replaced it
+export const concerns = (billing: { customerId?: string; subscriptionId?: string }, subscription: { id: string; customer: string; status: string }, purchase = false): boolean => {
+  if (billing.customerId && billing.customerId !== subscription.customer) return false
+  if (billing.subscriptionId && billing.subscriptionId !== subscription.id) return purchase || isInGoodStanding(subscription.status)
+  return true
+}
+
 // Whether a webhook may change this league's plan. A plan a site admin set by hand (a comped or founding league) is
 // left alone unless the league has bought a subscription itself: it already has one on record, or this event is the
 // purchase (the completed checkout).

@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-unused-vars */
 import react, {useEffect, useMemo, useState} from 'react'
 import type React from 'react'
-import { joinLeague, leaveLeague, createLeague, getLeagueSettings, setFavoriteLeague } from "../../firebase"
+import { joinLeague, leaveLeague, createLeague, getPublicLeagueInfo, setFavoriteLeague } from "../../firebase"
 import { Table, TableHead, TableBody, TableContainer, TableCell, TableRow, Button, Backdrop, Box, Modal, Fade, Typography, TextField, FormGroup, FormControlLabel, Checkbox, Tooltip, Alert, AlertTitle, Collapse, IconButton, Snackbar, Chip } from '@mui/material'
 import { Help, Close, Star, StarBorder, SettingsOutlined, SavingsOutlined, ScienceOutlined } from '@mui/icons-material'
 import { Link } from "react-router-dom";
@@ -61,8 +61,8 @@ export default function UserDashboard () {
     const ids = Object.keys(leagues)
     if (ids.length === 0) return
     let cancelled = false
-    Promise.all(ids.map(id => getLeagueSettings(id))).then(all => {
-      if (!cancelled) setLeagueSettings(Object.fromEntries(ids.map((id, i) => { const info = all[i]; return [id, info === "error" ? {} : info] })))
+    Promise.all(ids.map(id => getPublicLeagueInfo(id))).then(all => {
+      if (!cancelled) setLeagueSettings(Object.fromEntries(ids.map((id, i) => [id, all[i]])))
     })
     return () => { cancelled = true }
   }, [leagues])
@@ -180,10 +180,16 @@ export default function UserDashboard () {
                         variant={x.membershipStatus === "Member" ? "outlined" : "filled"}
                       />
                       {leagueSettings[x.id]?.currentSeason !== undefined && <span>Season {String(leagueSettings[x.id]?.currentSeason).replace(/^Season\s*/i, "")}</span>}
-                      <button type="button" className="leagueLeave" onClick={() => confirmLeaveLeague(x.id)}>Leave</button>
+                      <button type="button" className="leagueLeave" onClick={() => confirmLeaveLeague(x.id)}>{x.membershipStatus === "Invited" ? "Decline" : "Leave"}</button>
                     </div>
                     {x.membershipStatus === "Pending" && (
                       <p className="leagueCardNote">Waiting for a league admin to approve your request.</p>
+                    )}
+                    {x.membershipStatus === "Invited" && (
+                      <p className="leagueCardNote">
+                        You've been invited to this league.{" "}
+                        <Button size="small" variant="contained" onClick={() => handleJoinLeague(x.id)}>Accept</Button>
+                      </p>
                     )}
                   </div>
                 </div>
@@ -200,12 +206,14 @@ export default function UserDashboard () {
                       Treasury
                     </Link>
                   )}
-                  <Link className="leagueTile" to="./simulateRound" state={{ leagueId: x.id, leagueName: leagues[x.id] }}>
-                    <ScienceOutlined />
-                    Simulate
-                  </Link>
+                  {x.membershipStatus !== "Invited" && (
+                    <Link className="leagueTile" to="./simulateRound" state={{ leagueId: x.id, leagueName: leagues[x.id] }}>
+                      <ScienceOutlined />
+                      Simulate
+                    </Link>
+                  )}
                 </div>
-                {x.membershipStatus !== "Pending" && (
+                {x.membershipStatus !== "Pending" && x.membershipStatus !== "Invited" && (
                   <Tooltip title={userData.favoriteLeague === x.id ? "Your favorite league. Click to clear" : "Make this your favorite league, shown first when you visit"}>
                     <IconButton
                       className="leagueFavorite"

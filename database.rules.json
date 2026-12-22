@@ -14,6 +14,9 @@
     "feedback": {
       ".read": "auth != null && root.child('siteAdmins').child(auth.uid).val() === true"
     },
+    "auditLog": {
+      ".read": "auth != null && root.child('siteAdmins').child(auth.uid).val() === true"
+    },
     "users": {
       ".read": "auth != null && root.child('siteAdmins').child(auth.uid).val() === true",
       "$key": {
@@ -28,41 +31,125 @@
         "email": {
           ".write": "auth != null && $key.endsWith(' ' + auth.uid)",
           ".validate": "newData.val() === auth.token.email"
+        },
+        "name": {
+          ".write": "auth != null && $key.endsWith(' ' + auth.uid)",
+          ".validate": "newData.isString() && newData.val().length <= 200"
+        },
+        "uDiscDisplayName": {
+          ".write": "auth != null && $key.endsWith(' ' + auth.uid)",
+          ".validate": "newData.isString() && newData.val().length <= 100"
+        },
+        "uDiscAliases": {
+          ".write": "auth != null && $key.endsWith(' ' + auth.uid)",
+          ".validate": "newData.hasChildren()",
+          "league": {
+            ".validate": "newData.isString() && newData.val().length <= 100"
+          },
+          "event": {
+            ".validate": "newData.isString() && newData.val().length <= 100"
+          },
+          "$other": {
+            ".validate": false
+          }
+        },
+        "favoriteLeague": {
+          ".write": "auth != null && $key.endsWith(' ' + auth.uid)",
+          ".validate": "newData.isString() && newData.val().length <= 60"
+        },
+        "authProvider": {
+          ".write": "auth != null && $key.endsWith(' ' + auth.uid)",
+          ".validate": "newData.isString() && newData.val().length <= 40"
         }
       }
     },
     "$league": {
-      ".read": "auth != null && (root.child($league).child('memberRoles').child(auth.uid).exists() || root.child('siteAdmins').child(auth.uid).val() === true)",
       "info": {
-        ".read": "auth != null",
+        ".read": "auth != null && (root.child($league).child('memberRoles').child(auth.uid).exists() || root.child('siteAdmins').child(auth.uid).val() === true)",
         "$field": {
-          ".write": "auth != null && (root.child($league).child('memberRoles').child(auth.uid).val() === 'Admin' || root.child('siteAdmins').child(auth.uid).val() === true) && !($field === 'plan' || $field === 'planSource' || $field === 'billingSummary' || $field === 'suspended')"
+          ".write": "auth != null && ((root.child($league).child('memberRoles').child(auth.uid).val() === 'Admin' && root.child($league).child('info').child('suspended').val() !== true) || root.child('siteAdmins').child(auth.uid).val() === true) && !($field === 'plan' || $field === 'planSource' || $field === 'billingSummary' || $field === 'suspended')"
+        },
+        "acceptingPlayers": {
+          ".read": "auth != null",
+          ".write": "auth != null && ((root.child($league).child('memberRoles').child(auth.uid).val() === 'Admin' && root.child($league).child('info').child('suspended').val() !== true) || root.child('siteAdmins').child(auth.uid).val() === true)"
+        },
+        "icon": {
+          ".read": "auth != null",
+          ".write": "auth != null && ((root.child($league).child('memberRoles').child(auth.uid).val() === 'Admin' && root.child($league).child('info').child('suspended').val() !== true) || root.child('siteAdmins').child(auth.uid).val() === true)"
+        },
+        "currentSeason": {
+          ".read": "auth != null",
+          ".write": "auth != null && ((root.child($league).child('memberRoles').child(auth.uid).val() === 'Admin' && root.child($league).child('info').child('suspended').val() !== true) || root.child('siteAdmins').child(auth.uid).val() === true)"
+        },
+        "suspended": {
+          ".read": "auth != null"
+        },
+        "leagueName": {
+          ".write": "auth != null && ((root.child($league).child('memberRoles').child(auth.uid).val() === 'Admin' && root.child($league).child('info').child('suspended').val() !== true) || root.child('siteAdmins').child(auth.uid).val() === true)",
+          ".validate": "newData.isString() && newData.val().length <= 100"
+        },
+        "blurb": {
+          ".write": "auth != null && ((root.child($league).child('memberRoles').child(auth.uid).val() === 'Admin' && root.child($league).child('info').child('suspended').val() !== true) || root.child('siteAdmins').child(auth.uid).val() === true)",
+          ".validate": "newData.isString() && newData.val().length <= 10000"
+        },
+        "doinkFund": {
+          ".write": "auth != null && ((root.child($league).child('memberRoles').child(auth.uid).val() === 'Admin' && root.child($league).child('info').child('suspended').val() !== true) || root.child('siteAdmins').child(auth.uid).val() === true)",
+          ".validate": "newData.val() !== true || data.val() === true || (root.child('siteSettings').child('billingEnabled').val() !== true || root.child($league).child('info').child('plan').val() === 'plus' || root.child($league).child('info').child('plan').val() === 'founding' || root.child('siteAdmins').child(auth.uid).val() === true)"
+        },
+        "handicaps": {
+          ".write": "auth != null && ((root.child($league).child('memberRoles').child(auth.uid).val() === 'Admin' && root.child($league).child('info').child('suspended').val() !== true) || root.child('siteAdmins').child(auth.uid).val() === true)",
+          ".validate": "newData.val() !== true || data.val() === true || (root.child('siteSettings').child('billingEnabled').val() !== true || root.child($league).child('info').child('plan').val() === 'plus' || root.child($league).child('info').child('plan').val() === 'founding' || root.child('siteAdmins').child(auth.uid).val() === true)"
+        },
+        "leagueRules": {
+          ".write": "auth != null && ((root.child($league).child('memberRoles').child(auth.uid).val() === 'Admin' && root.child($league).child('info').child('suspended').val() !== true) || root.child('siteAdmins').child(auth.uid).val() === true)",
+          "$rule": {
+            ".validate": "data.val() === newData.val() || (root.child('siteSettings').child('billingEnabled').val() !== true || root.child($league).child('info').child('plan').val() === 'plus' || root.child($league).child('info').child('plan').val() === 'founding' || root.child('siteAdmins').child(auth.uid).val() === true)"
+          }
+        },
+        "leagueHistory": {
+          ".write": "auth != null && ((root.child($league).child('memberRoles').child(auth.uid).val() === 'Admin' && root.child($league).child('info').child('suspended').val() !== true) || root.child('siteAdmins').child(auth.uid).val() === true)",
+          "$season": {
+            ".validate": "newData.val() === data.val() || (root.child('siteSettings').child('billingEnabled').val() !== true || root.child($league).child('info').child('plan').val() === 'plus' || root.child($league).child('info').child('plan').val() === 'founding' || root.child('siteAdmins').child(auth.uid).val() === true)"
+          }
         }
       },
+      "players": {
+        ".read": "auth != null && ((root.child($league).child('memberRoles').child(auth.uid).exists() && root.child($league).child('info').child('suspended').val() !== true) || root.child('siteAdmins').child(auth.uid).val() === true)"
+      },
+      "memberRoles": {
+        ".read": "auth != null && ((root.child($league).child('memberRoles').child(auth.uid).exists() && root.child($league).child('info').child('suspended').val() !== true) || root.child('siteAdmins').child(auth.uid).val() === true)"
+      },
+      "treasurers": {
+        ".read": "auth != null && ((root.child($league).child('memberRoles').child(auth.uid).exists() && root.child($league).child('info').child('suspended').val() !== true) || root.child('siteAdmins').child(auth.uid).val() === true)"
+      },
       "scorecards": {
+        ".read": "auth != null && ((root.child($league).child('memberRoles').child(auth.uid).exists() && root.child($league).child('info').child('suspended').val() !== true) || root.child('siteAdmins').child(auth.uid).val() === true)",
         "$season": {
-          ".write": "auth != null && (root.child($league).child('memberRoles').child(auth.uid).val() === 'Admin' || root.child('siteAdmins').child(auth.uid).val() === true)",
+          ".write": "auth != null && ((root.child($league).child('memberRoles').child(auth.uid).val() === 'Admin' && root.child($league).child('info').child('suspended').val() !== true) || root.child('siteAdmins').child(auth.uid).val() === true)",
           "$card": {
-            ".write": "auth != null && (root.child($league).child('memberRoles').child(auth.uid).exists() || root.child('siteAdmins').child(auth.uid).val() === true) && !data.exists()",
+            ".write": "auth != null && ((root.child($league).child('memberRoles').child(auth.uid).exists() && root.child($league).child('info').child('suspended').val() !== true) || root.child('siteAdmins').child(auth.uid).val() === true) && !data.exists() && newData.exists()",
+            ".validate": "newData.hasChild('Course')",
             "hatWinners": {
-              ".write": "auth != null && (root.child($league).child('memberRoles').child(auth.uid).exists() || root.child('siteAdmins').child(auth.uid).val() === true)"
+              ".write": "auth != null && ((root.child($league).child('memberRoles').child(auth.uid).exists() && root.child($league).child('info').child('suspended').val() !== true) || root.child('siteAdmins').child(auth.uid).val() === true) && !data.exists()"
             }
           }
         }
       },
       "futureRounds": {
+        ".read": "auth != null && ((root.child($league).child('memberRoles').child(auth.uid).exists() && root.child($league).child('info').child('suspended').val() !== true) || root.child('siteAdmins').child(auth.uid).val() === true)",
         "$round": {
-          ".write": "auth != null && (root.child($league).child('memberRoles').child(auth.uid).val() === 'Admin' || root.child('siteAdmins').child(auth.uid).val() === true)",
+          ".write": "auth != null && ((root.child($league).child('memberRoles').child(auth.uid).val() === 'Admin' && root.child($league).child('info').child('suspended').val() !== true) || root.child('siteAdmins').child(auth.uid).val() === true)",
           "cards": {
             "$card": {
-              ".write": "auth != null && (root.child($league).child('memberRoles').child(auth.uid).exists() || root.child('siteAdmins').child(auth.uid).val() === true) && !data.exists() && root.child($league).child('futureRounds').child($round).child('status').val() === 'open' && (!root.child($league).child('futureRounds').child($round).child('deadline').exists() || now < root.child($league).child('futureRounds').child($round).child('deadline').val())",
+              ".write": "auth != null && ((root.child($league).child('memberRoles').child(auth.uid).exists() && root.child($league).child('info').child('suspended').val() !== true) || root.child('siteAdmins').child(auth.uid).val() === true) && !data.exists() && root.child($league).child('futureRounds').child($round).child('status').val() === 'open' && (!root.child($league).child('futureRounds').child($round).child('deadline').exists() || now < root.child($league).child('futureRounds').child($round).child('deadline').val())",
               ".validate": "data.exists() || !newData.exists() || newData.child('submittedBy').val() === auth.uid"
             }
           }
         }
       },
       "treasury": {
-        ".write": "auth != null && (root.child($league).child('memberRoles').child(auth.uid).val() === 'Admin' || root.child($league).child('treasurers').child(auth.uid).val() === true || root.child('siteAdmins').child(auth.uid).val() === true)",
+        ".read": "auth != null && ((root.child($league).child('memberRoles').child(auth.uid).exists() && root.child($league).child('info').child('suspended').val() !== true) || root.child('siteAdmins').child(auth.uid).val() === true)",
+        ".write": "auth != null && (((root.child($league).child('memberRoles').child(auth.uid).val() === 'Admin' || root.child($league).child('treasurers').child(auth.uid).val() === true) && root.child($league).child('info').child('suspended').val() !== true) || root.child('siteAdmins').child(auth.uid).val() === true) && (root.child('siteSettings').child('billingEnabled').val() !== true || root.child($league).child('info').child('plan').val() === 'plus' || root.child($league).child('info').child('plan').val() === 'founding' || root.child('siteAdmins').child(auth.uid).val() === true)",
         "reminders": {
           "$uid": {
             ".write": "auth != null && auth.uid === $uid && !newData.exists()"
@@ -70,40 +157,97 @@
         }
       },
       "doinkfund": {
-        ".write": "auth != null && (root.child($league).child('memberRoles').child(auth.uid).val() === 'Admin' || root.child($league).child('treasurers').child(auth.uid).val() === true || root.child('siteAdmins').child(auth.uid).val() === true)",
+        ".read": "auth != null && ((root.child($league).child('memberRoles').child(auth.uid).exists() && root.child($league).child('info').child('suspended').val() !== true) || root.child('siteAdmins').child(auth.uid).val() === true)",
+        ".write": "auth != null && (((root.child($league).child('memberRoles').child(auth.uid).val() === 'Admin' || root.child($league).child('treasurers').child(auth.uid).val() === true) && root.child($league).child('info').child('suspended').val() !== true) || root.child('siteAdmins').child(auth.uid).val() === true) && (root.child('siteSettings').child('billingEnabled').val() !== true || root.child($league).child('info').child('plan').val() === 'plus' || root.child($league).child('info').child('plan').val() === 'founding' || root.child('siteAdmins').child(auth.uid).val() === true)",
         "players": {
-          ".write": "auth != null && (root.child($league).child('memberRoles').child(auth.uid).exists() || root.child('siteAdmins').child(auth.uid).val() === true)"
+          "$player": {
+            ".write": "auth != null && ((root.child($league).child('memberRoles').child(auth.uid).exists() && root.child($league).child('info').child('suspended').val() !== true) || root.child('siteAdmins').child(auth.uid).val() === true) && (root.child('siteSettings').child('billingEnabled').val() !== true || root.child($league).child('info').child('plan').val() === 'plus' || root.child($league).child('info').child('plan').val() === 'founding' || root.child('siteAdmins').child(auth.uid).val() === true) && !data.exists() && newData.child('uid').val() === auth.uid && newData.child('doinks').val() === 0 && !newData.child('roundDoinks').exists()",
+            "doinks": {
+              ".write": "auth != null && ((root.child($league).child('memberRoles').child(auth.uid).exists() && root.child($league).child('info').child('suspended').val() !== true) || root.child('siteAdmins').child(auth.uid).val() === true) && (root.child('siteSettings').child('billingEnabled').val() !== true || root.child($league).child('info').child('plan').val() === 'plus' || root.child($league).child('info').child('plan').val() === 'founding' || root.child('siteAdmins').child(auth.uid).val() === true) && data.parent().child('uid').val() === auth.uid && newData.isNumber() && newData.val() >= 0 && (data.isNumber() ? (newData.val() - data.val() <= 1 && data.val() - newData.val() <= 1) : (!data.exists() ? newData.val() <= 1 : true))"
+            },
+            "roundDoinks": {
+              ".write": "auth != null && ((root.child($league).child('memberRoles').child(auth.uid).exists() && root.child($league).child('info').child('suspended').val() !== true) || root.child('siteAdmins').child(auth.uid).val() === true) && data.parent().child('uid').exists() && newData.isNumber() && newData.val() >= 0 && ((data.exists() && newData.val() < data.val()) || ((root.child('siteSettings').child('billingEnabled').val() !== true || root.child($league).child('info').child('plan').val() === 'plus' || root.child($league).child('info').child('plan').val() === 'founding' || root.child('siteAdmins').child(auth.uid).val() === true) && data.parent().child('uid').val() === auth.uid && newData.val() <= (data.exists() ? data.val() + 1 : 1)))"
+            }
+          }
+        }
+      },
+      "currentElo": {
+        ".read": "auth != null && ((root.child($league).child('memberRoles').child(auth.uid).exists() && root.child($league).child('info').child('suspended').val() !== true) || root.child('siteAdmins').child(auth.uid).val() === true)",
+        ".write": "auth != null && ((root.child($league).child('memberRoles').child(auth.uid).val() === 'Admin' && root.child($league).child('info').child('suspended').val() !== true) || root.child('siteAdmins').child(auth.uid).val() === true)",
+        "$season": {
+          "$player": {
+            ".write": "auth != null && ((root.child($league).child('memberRoles').child(auth.uid).exists() && root.child($league).child('info').child('suspended').val() !== true) || root.child('siteAdmins').child(auth.uid).val() === true) && newData.exists()",
+            ".validate": "newData.isNumber()"
+          }
+        }
+      },
+      "eloDelta": {
+        ".read": "auth != null && ((root.child($league).child('memberRoles').child(auth.uid).exists() && root.child($league).child('info').child('suspended').val() !== true) || root.child('siteAdmins').child(auth.uid).val() === true)",
+        ".write": "auth != null && ((root.child($league).child('memberRoles').child(auth.uid).val() === 'Admin' && root.child($league).child('info').child('suspended').val() !== true) || root.child('siteAdmins').child(auth.uid).val() === true)",
+        "$season": {
+          "$player": {
+            ".write": "auth != null && ((root.child($league).child('memberRoles').child(auth.uid).exists() && root.child($league).child('info').child('suspended').val() !== true) || root.child('siteAdmins').child(auth.uid).val() === true) && newData.exists()",
+            ".validate": "newData.isNumber()"
+          }
+        }
+      },
+      "playerEloHistory": {
+        ".read": "auth != null && ((root.child($league).child('memberRoles').child(auth.uid).exists() && root.child($league).child('info').child('suspended').val() !== true) || root.child('siteAdmins').child(auth.uid).val() === true)",
+        ".write": "auth != null && ((root.child($league).child('memberRoles').child(auth.uid).val() === 'Admin' && root.child($league).child('info').child('suspended').val() !== true) || root.child('siteAdmins').child(auth.uid).val() === true)",
+        "$season": {
+          "$player": {
+            ".write": "auth != null && ((root.child($league).child('memberRoles').child(auth.uid).exists() && root.child($league).child('info').child('suspended').val() !== true) || root.child('siteAdmins').child(auth.uid).val() === true) && newData.exists()"
+          }
         }
       },
       "eloTracking": {
-        ".write": "auth != null && (root.child($league).child('memberRoles').child(auth.uid).exists() || root.child('siteAdmins').child(auth.uid).val() === true)"
-      },
-      "playerEloHistory": {
-        ".write": "auth != null && (root.child($league).child('memberRoles').child(auth.uid).exists() || root.child('siteAdmins').child(auth.uid).val() === true)"
-      },
-      "currentElo": {
-        ".write": "auth != null && (root.child($league).child('memberRoles').child(auth.uid).exists() || root.child('siteAdmins').child(auth.uid).val() === true)"
-      },
-      "eloDelta": {
-        ".write": "auth != null && (root.child($league).child('memberRoles').child(auth.uid).exists() || root.child('siteAdmins').child(auth.uid).val() === true)"
+        ".read": "auth != null && ((root.child($league).child('memberRoles').child(auth.uid).exists() && root.child($league).child('info').child('suspended').val() !== true) || root.child('siteAdmins').child(auth.uid).val() === true)",
+        ".write": "auth != null && ((root.child($league).child('memberRoles').child(auth.uid).val() === 'Admin' && root.child($league).child('info').child('suspended').val() !== true) || root.child('siteAdmins').child(auth.uid).val() === true)",
+        "$season": {
+          "$entry": {
+            ".write": "auth != null && ((root.child($league).child('memberRoles').child(auth.uid).exists() && root.child($league).child('info').child('suspended').val() !== true) || root.child('siteAdmins').child(auth.uid).val() === true) && !data.exists() && newData.exists()"
+          }
+        }
       },
       "eloGraphData": {
-        ".write": "auth != null && (root.child($league).child('memberRoles').child(auth.uid).exists() || root.child('siteAdmins').child(auth.uid).val() === true)"
+        ".read": "auth != null && ((root.child($league).child('memberRoles').child(auth.uid).exists() && root.child($league).child('info').child('suspended').val() !== true) || root.child('siteAdmins').child(auth.uid).val() === true)",
+        ".write": "auth != null && ((root.child($league).child('memberRoles').child(auth.uid).val() === 'Admin' && root.child($league).child('info').child('suspended').val() !== true) || root.child('siteAdmins').child(auth.uid).val() === true)",
+        "$season": {
+          "$entry": {
+            ".write": "auth != null && ((root.child($league).child('memberRoles').child(auth.uid).exists() && root.child($league).child('info').child('suspended').val() !== true) || root.child('siteAdmins').child(auth.uid).val() === true) && !data.exists() && newData.exists()"
+          }
+        }
       },
       "stats": {
-        ".write": "auth != null && (root.child($league).child('memberRoles').child(auth.uid).exists() || root.child('siteAdmins').child(auth.uid).val() === true)"
+        ".read": "auth != null && ((root.child($league).child('memberRoles').child(auth.uid).exists() && root.child($league).child('info').child('suspended').val() !== true) || root.child('siteAdmins').child(auth.uid).val() === true)",
+        ".write": "auth != null && ((root.child($league).child('memberRoles').child(auth.uid).val() === 'Admin' && root.child($league).child('info').child('suspended').val() !== true) || root.child('siteAdmins').child(auth.uid).val() === true)",
+        "$season": {
+          ".write": "auth != null && ((root.child($league).child('memberRoles').child(auth.uid).exists() && root.child($league).child('info').child('suspended').val() !== true) || root.child('siteAdmins').child(auth.uid).val() === true) && newData.exists()"
+        }
       },
       "hatCount": {
-        ".write": "auth != null && (root.child($league).child('memberRoles').child(auth.uid).exists() || root.child('siteAdmins').child(auth.uid).val() === true)"
+        ".read": "auth != null && ((root.child($league).child('memberRoles').child(auth.uid).exists() && root.child($league).child('info').child('suspended').val() !== true) || root.child('siteAdmins').child(auth.uid).val() === true)",
+        ".write": "auth != null && ((root.child($league).child('memberRoles').child(auth.uid).val() === 'Admin' && root.child($league).child('info').child('suspended').val() !== true) || root.child('siteAdmins').child(auth.uid).val() === true)",
+        "$player": {
+          ".write": "auth != null && ((root.child($league).child('memberRoles').child(auth.uid).exists() && root.child($league).child('info').child('suspended').val() !== true) || root.child('siteAdmins').child(auth.uid).val() === true) && newData.isNumber() && newData.val() >= 0 && (data.exists() ? (newData.val() - data.val() <= 1 && data.val() - newData.val() <= 1) : newData.val() <= 1)"
+        }
       },
       "handicaps": {
-        ".write": "auth != null && (root.child($league).child('memberRoles').child(auth.uid).exists() || root.child('siteAdmins').child(auth.uid).val() === true)"
+        ".read": "auth != null && ((root.child($league).child('memberRoles').child(auth.uid).exists() && root.child($league).child('info').child('suspended').val() !== true) || root.child('siteAdmins').child(auth.uid).val() === true)",
+        ".write": "auth != null && ((root.child($league).child('memberRoles').child(auth.uid).exists() && root.child($league).child('info').child('suspended').val() !== true) || root.child('siteAdmins').child(auth.uid).val() === true) && newData.hasChild('version')"
       },
       "aces": {
-        ".write": "auth != null && (root.child($league).child('memberRoles').child(auth.uid).exists() || root.child('siteAdmins').child(auth.uid).val() === true)"
+        ".read": "auth != null && ((root.child($league).child('memberRoles').child(auth.uid).exists() && root.child($league).child('info').child('suspended').val() !== true) || root.child('siteAdmins').child(auth.uid).val() === true)",
+        ".write": "auth != null && ((root.child($league).child('memberRoles').child(auth.uid).val() === 'Admin' && root.child($league).child('info').child('suspended').val() !== true) || root.child('siteAdmins').child(auth.uid).val() === true) || (auth != null && ((root.child($league).child('memberRoles').child(auth.uid).exists() && root.child($league).child('info').child('suspended').val() !== true) || root.child('siteAdmins').child(auth.uid).val() === true) && root.child($league).child('acesIndexed').val() !== true && (newData.exists() || !data.exists()))",
+        "$season": {
+          "$card": {
+            ".write": "auth != null && ((root.child($league).child('memberRoles').child(auth.uid).exists() && root.child($league).child('info').child('suspended').val() !== true) || root.child('siteAdmins').child(auth.uid).val() === true) && !data.exists() && newData.exists()"
+          }
+        }
       },
       "acesIndexed": {
-        ".write": "auth != null && (root.child($league).child('memberRoles').child(auth.uid).exists() || root.child('siteAdmins').child(auth.uid).val() === true)"
+        ".read": "auth != null && ((root.child($league).child('memberRoles').child(auth.uid).exists() && root.child($league).child('info').child('suspended').val() !== true) || root.child('siteAdmins').child(auth.uid).val() === true)",
+        ".write": "auth != null && ((root.child($league).child('memberRoles').child(auth.uid).val() === 'Admin' && root.child($league).child('info').child('suspended').val() !== true) || root.child('siteAdmins').child(auth.uid).val() === true) || (auth != null && ((root.child($league).child('memberRoles').child(auth.uid).exists() && root.child($league).child('info').child('suspended').val() !== true) || root.child('siteAdmins').child(auth.uid).val() === true) && newData.val() === true)"
       }
     }
   }

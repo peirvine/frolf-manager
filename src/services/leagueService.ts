@@ -116,7 +116,7 @@ async function newCurrentElo (league: string, newSeason: Season, players: Array<
     eloObj[String(player)] = 1000
   })
 
-  const res = await updateCurrentEloV2(league, newSeason, eloObj)
+  const res = await updateCurrentEloV2(league, newSeason, eloObj, true)
   if (res.code === "success") {
     return true
   } else {
@@ -131,7 +131,7 @@ async function newEloDelta (league: string, newSeason: Season, players: Array<st
     deltaObj[String(player)] = 0
   })
 
-  const res = await setDeltaV2(league, newSeason, deltaObj)
+  const res = await setDeltaV2(league, newSeason, deltaObj, true)
   if (res.code === "success") {
     return true
   } else {

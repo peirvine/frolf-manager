@@ -8,6 +8,8 @@ export const STATUS = {
   REMOVED: "Removed, you may reapply",
   DENIED: "Memership Denied",
   BANNED: "Banned from the League",
+  // Asked by an admin, not yet accepted: no access until they do
+  INVITED: "Invited",
 } as const
 
 export type MembershipStatus = typeof STATUS[keyof typeof STATUS]
@@ -109,8 +111,15 @@ export const treasurersOf = (players: Players): Record<string, true> => Object.f
   memberList(players).filter(member => member.isTreasurer && roleFor(member.membershipStatus)).map(member => [member.id, true as const])
 )
 
+// Whether another active member already plays under this UDisc name. Ratings and stats are kept by name, so two members
+// sharing one would share their history.
+export const nameTaken = (members: Member[], uid: string, name: string | undefined): boolean => {
+  const wanted = String(name || "").trim().toLowerCase()
+  return wanted !== "" && members.some(member => member.id !== uid && roleFor(member.membershipStatus) && String(member.uDiscDisplayName || "").trim().toLowerCase() === wanted)
+}
+
 // A league id from its name: the first letters of each word plus a number, as the app has always made them
 export const leagueIdFor = (name: string, random: () => number = Math.random): string => {
   const initials = (String(name).match(/\b(\w)/g) || ["l"]).join("")
-  return initials.concat(String(Math.floor(random() * 99))).toLowerCase()
+  return initials.concat(String(Math.floor(random() * 10000))).toLowerCase()
 }

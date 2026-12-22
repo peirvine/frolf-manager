@@ -1,6 +1,6 @@
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 import {useState, useEffect} from 'react'
-import { getLeagueMembers, listUsers, setMemberStatus, updateMember, syncLeagueNames } from '../../firebase'
+import { getLeagueMembers, listUsers, setMemberStatus, addMemberByEmail, updateMember, syncLeagueNames } from '../../firebase'
 import { Switch, FormControlLabel, Skeleton, Button, Chip, Snackbar, Alert, Dialog, DialogActions, DialogTitle, DialogContent, DialogContentText, TextField, Avatar, IconButton, Menu, MenuItem, Tooltip, Autocomplete, LinearProgress, Accordion, AccordionSummary, AccordionDetails } from '@mui/material'
 import MoreVertIcon from '@mui/icons-material/MoreVert'
 import EditIcon from '@mui/icons-material/EditOutlined'
@@ -19,18 +19,20 @@ const REMOVED_STATUS = "Removed, you may reapply"
 // Saved with this spelling, so existing leagues have it
 const DENIED_STATUS = "Memership Denied"
 const BANNED_STATUS = "Banned from the League"
+const INVITED_STATUS = "Invited"
 
 // Said after an action works, so it is clear something happened
 const DONE: Record<MemberAction, string> = {
   approve: "approved", promote: "is now an admin", demote: "is no longer an admin", makeTreasurer: "is now the treasurer",
   removeTreasurer: "is no longer the treasurer", readd: "added back", deny: "denied", kick: "removed from the league",
-  ban: "banned", unban: "ban lifted", add: "added to the league",
+  ban: "banned", unban: "ban lifted", add: "added to the league", uninvite: "invitation cancelled",
 }
 
 export default function LeaguePlayersManager(props: { league: string }) {
   const { league } = props
   const [ members, setMembers ] = useState<LeagueMember[]>([])
   const [ usersNotInLeague, setUsersNotInLeague ] = useState<ListedUser[]>([])
+  const [ addEmail, setAddEmail ] = useState('')
   // { uid: email }; members' emails are on their accounts, not in the league's list
   const [ emails, setEmails ] = useState<Record<string, string>>({})
   const [ dialogOpen, setDialogOpen ] = useState(false)
@@ -49,7 +51,7 @@ export default function LeaguePlayersManager(props: { league: string }) {
   const [ pageMenu, setPageMenu ] = useState<HTMLElement | null>(null)
 
 
-  // The members and the people on the site, read again after every change so the page shows what the database has
+  // The members and the accounts this person may see, read again after every change so the page shows what the database has
   const load = () => Promise.all([getLeagueMembers(league), listUsers(league)])
     .then(([leagueMembers, usersRes]) => {
       const users = (usersRes.code === "success" && usersRes.data) || []
@@ -66,10 +68,10 @@ export default function LeaguePlayersManager(props: { league: string }) {
 
   // Every change goes through a Cloud Function, which checks the caller is a league admin and keeps the league's list,
   // the person's own account and the database rules' view of who is in the league in step
-  const changeMember = async (player: Player, action: MemberAction, failure: string) => {
+  const changeMember = async (player: Player, action: MemberAction, failure: string, send = () => setMemberStatus(league, player.id ?? player.uid ?? "", action)) => {
     setSaving(true)
     try {
-      const res = await setMemberStatus(league, player.id ?? player.uid ?? "", action)
+      const res = await send()
       setNotice(res.code === "error"
         ? { code: "error", message: `${failure} ${res.message}` }
         : { code: "success", message: `${player.name}: ${DONE[action]}` })
@@ -143,10 +145,20 @@ export default function LeaguePlayersManager(props: { league: string }) {
     if (roleChanges.length === 0) await load()
   }
 
-  // The person becomes a member straight away; the function also puts the league on their own account
+  // Picked from the list (site admins only), they become a member straight away
   const handleAddPlayer = async (player: Player) => {
     setUsersNotInLeague(previous => previous.filter(user => user.uid !== player.uid))
     await changeMember(player, "add", `${player.name} couldn't be saved to the league.`)
+  }
+
+  const handleAddByEmail = async () => {
+    const email = addEmail.trim()
+    if (!email) return
+    const res = await changeMember({ name: email }, "add", `${email} couldn't be invited.`, () => addMemberByEmail(league, email))
+    if (res?.code === "success") {
+      setNotice({ code: "success", message: `${email}: invited. They join once they accept on their dashboard.` })
+      setAddEmail('')
+    }
   }
 
   const statusColor = (status: string | undefined): ChipProps['color'] => {
@@ -167,6 +179,7 @@ export default function LeaguePlayersManager(props: { league: string }) {
   const pendingMembers = members.filter(player => player.membershipStatus === "Pending")
   const pastMembers = members.filter(player => [REMOVED_STATUS, DENIED_STATUS, BANNED_STATUS].includes(player.membershipStatus ?? ""))
   const leaguePlayers = members.filter(player => player.membershipStatus === "Member" || player.membershipStatus === "Admin")
+  const invitedMembers = members.filter(player => player.membershipStatus === INVITED_STATUS)
 
   const query = search.trim().toLowerCase()
   const matchesSearch = (player: LeagueMember) => query === "" || [
@@ -269,20 +282,54 @@ export default function LeaguePlayersManager(props: { league: string }) {
           <i>{leaguePlayers.length === 0 ? "No players yet" : "No players match that search"}</i>
         )}
         <div className="playerAdd">
-          <Autocomplete
-            size="small"
-            fullWidth
-            options={usersNotInLeague}
-            value={toAdd}
-            onChange={(_, user) => setAddUid(user?.uid ?? null)}
-            getOptionLabel={(user) => user.email ? `${user.name} (${user.email})` : (user.name ?? "")}
-            isOptionEqualToValue={(option, value) => option.uid === value.uid}
-            noOptionsText="No one else has signed up"
-            renderInput={(params) => <TextField {...params} placeholder="Add a player: type a name or email" />}
-          />
-          <Button variant="contained" disabled={!toAdd} onClick={async () => { if (toAdd) { setAddUid(null); await handleAddPlayer(toAdd) } }}>Add</Button>
+          {/* Only site admins are sent accounts from outside the league to pick from */}
+          {usersNotInLeague.length > 0 ? (
+            <>
+              <Autocomplete
+                size="small"
+                fullWidth
+                options={usersNotInLeague}
+                value={toAdd}
+                onChange={(_, user) => setAddUid(user?.uid ?? null)}
+                getOptionLabel={(user) => user.email ? `${user.name} (${user.email})` : (user.name ?? "")}
+                isOptionEqualToValue={(option, value) => option.uid === value.uid}
+                noOptionsText="No matching accounts"
+                renderInput={(params) => <TextField {...params} placeholder="Add a player: type a name or email" />}
+              />
+              <Button variant="contained" disabled={!toAdd} onClick={async () => { if (toAdd) { setAddUid(null); await handleAddPlayer(toAdd) } }}>Add</Button>
+            </>
+          ) : (
+            <>
+              <TextField
+                size="small"
+                fullWidth
+                type="email"
+                placeholder="Invite a player: their sign-in email"
+                inputProps={{ "aria-label": "Email of the player to invite" }}
+                value={addEmail}
+                onChange={(e) => setAddEmail(e.target.value)}
+                onKeyDown={(e) => { if (e.key === "Enter") handleAddByEmail() }}
+              />
+              <Button variant="contained" disabled={!addEmail.trim() || saving} onClick={handleAddByEmail}>Invite</Button>
+            </>
+          )}
         </div>
       </section>
+      {invitedMembers.length !== 0 && (
+        <section className="manageCard">
+          <h3>Invited, not yet accepted ({invitedMembers.length})</h3>
+          <ul className="manageList">
+            {invitedMembers.map(player => (
+              <li key={player.id ?? player.name}>
+                <div className="manageListMain">{playerNames(player)}</div>
+                <div className="manageActions">
+                  <Button size="small" variant="outlined" onClick={() => handlePlayer(player, "uninvite")}>Cancel invitation</Button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {pastMembers.length !== 0 && (
         <Accordion disableGutters className="pastMembers">
           <AccordionSummary expandIcon={<ExpandMoreIcon />}>Past members ({pastMembers.length})</AccordionSummary>

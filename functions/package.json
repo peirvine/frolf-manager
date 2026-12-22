@@ -11,15 +11,15 @@
     "test": "node --test billing.test.ts membership.test.ts seeding.test.ts"
   },
   "dependencies": {
-    "firebase-admin": "^12.0.0",
-    "firebase-functions": "^5.0.0",
+    "firebase-admin": "^14.7.0",
+    "firebase-functions": "^7.4.1",
     "stripe": "^16.0.0"
   },
   "devDependencies": {
-    "@firebase/rules-unit-testing": "^3.0.4",
+    "@firebase/rules-unit-testing": "^6.0.0",
     "@types/node": "^24.19.5",
-    "firebase": "^10.14.1",
-    "firebase-functions-test": "^3.5.0",
+    "firebase": "^13.5.1",
+    "firebase-functions-test": "^4.0.0",
     "typescript": "^5.9.3"
   },
   "type": "module"
