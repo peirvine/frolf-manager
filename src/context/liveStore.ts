@@ -45,9 +45,16 @@ const receive = (entry: Entry, value: unknown) => {
   }, BURST_MS)
 }
 
+// The database ends a listener it refuses, and never restarts it. Signing out does that to every private path.
+const fail = (entry: Entry) => {
+  if (entry.burstTimer) clearTimeout(entry.burstTimer)
+  entry.burstTimer = null
+  publish(entry, { value: null, loaded: true, error: true })
+}
+
 const open = (path: string): Entry => {
   const entry: Entry = { snapshot: NOT_LOADED, latest: NOT_LOADED, subscribers: new Set(), stop: null, dropTimer: null, burstTimer: null }
-  entry.stop = listenToPath(path, value => receive(entry, value), () => publish(entry, { value: null, loaded: true, error: true }))
+  entry.stop = listenToPath(path, value => receive(entry, value), () => fail(entry))
   entries.set(path, entry)
   return entry
 }
@@ -56,12 +63,19 @@ const close = (path: string) => {
   const entry = entries.get(path)
   if (!entry) return
   if (entry.burstTimer) clearTimeout(entry.burstTimer)
+  if (entry.dropTimer) clearTimeout(entry.dropTimer)
   entry.stop && entry.stop()
   entries.delete(path)
 }
 
 const subscribeTo = (path: string, notify: () => void) => {
-  const entry = entries.get(path) || open(path)
+  let existing = entries.get(path)
+  // A refused listener is dead: whoever asks next (after signing back in, say) gets a new one
+  if (existing?.snapshot.error && existing.subscribers.size === 0) {
+    close(path)
+    existing = undefined
+  }
+  const entry = existing || open(path)
   if (entry.dropTimer) clearTimeout(entry.dropTimer)
   entry.subscribers.add(notify)
   return () => {

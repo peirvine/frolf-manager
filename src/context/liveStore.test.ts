@@ -85,3 +85,21 @@ test("stops listening to a path nobody has used for a while", async () => {
     jest.useRealTimers()
   }
 })
+
+// What signing out does to private paths: without this, signing back in showed nothing until the page was reloaded
+test("listens again to a path the database refused", async () => {
+  let refuse: (error: Error) => void = () => {}
+  const listenToPath = jest.spyOn(db, "listenToPath").mockImplementationOnce((_path, _onData, onError) => {
+    refuse = onError!
+    return () => true
+  })
+  const { result, unmount } = renderHook(() => useLive("maftb/info"))
+  act(() => refuse(new Error("permission_denied")))
+  expect(result.current.error).toBe(true)
+  unmount()
+
+  const { result: again } = renderHook(() => useLive("maftb/info"))
+  await waitFor(() => expect(again.current.value).toEqual({ currentSeason: "Season 1" }))
+  expect(again.current.error).toBe(false)
+  listenToPath.mockRestore()
+})

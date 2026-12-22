@@ -108,7 +108,7 @@ export const renameSeasonData = (league: string, from: string, to: string): Prom
 }
 
 /****************** Live data ******************/
-export const listenToPath = (path: string, onData: (value: unknown) => void) => {
+export const listenToPath = (path: string, onData: (value: unknown) => void, _onError?: (error: Error) => void) => {
   const listener: Listener = { path, onData, last: JSON.stringify(read(path)) }
   listeners.add(listener)
   const value = read(path)
