@@ -501,10 +501,11 @@ export function getCurrentElo (league: string, season: string | number | undefin
   });
 }
 
-export function updateCurrentEloV2(league: string, season: string | number | undefined, eloArray: EloMap): Promise<Result> {
+// Scoring a card adds to what's there; `replace` (starting or resetting a season, admins only) drops everything else
+export function updateCurrentEloV2(league: string, season: string | number | undefined, eloArray: EloMap, replace = false): Promise<Result> {
   if (!league) return missingLeague()
   const db = getDatabase()
-  return set(ref(db, league + '/currentElo/' + season), eloArray).then((): Result => {
+  return (replace ? set : update)(ref(db, league + '/currentElo/' + season), eloArray).then((): Result => {
     // Data saved successfully!
     return {code: "success", message: ""}
   })
@@ -609,10 +610,10 @@ export function getDelta (league: string, season: string | number | undefined): 
   });
 }
 
-export function setDeltaV2(league: string, season: string | number | undefined, deltaObject: EloMap): Promise<Result> {
+export function setDeltaV2(league: string, season: string | number | undefined, deltaObject: EloMap, replace = false): Promise<Result> {
   if (!league) return missingLeague()
   const db = getDatabase();
-  return set(ref(db, league + '/eloDelta/' + season ), deltaObject)
+  return (replace ? set : update)(ref(db, league + '/eloDelta/' + season ), deltaObject)
   .then((): Result => {
     return {code: "success", message: ""}
   })
@@ -1094,6 +1095,18 @@ export const getSiteSettings = (): Promise<SiteSettings> => (
     })
 )
 
+// What anyone signed in may know about a league they aren't in (see the database rules); {} if it can't be read
+export async function getPublicLeagueInfo (league: string): Promise<Partial<LeagueInfo>> {
+  const fields = ['acceptingPlayers', 'icon', 'currentSeason'] as const
+  try {
+    const values = await Promise.all(fields.map(field => get(ref(getDatabase(), `${league}/info/${field}`))))
+    return Object.fromEntries(fields.map((field, i) => [field, values[i].val() ?? undefined]))
+  } catch (error) {
+    logEvent(analytics, 'Could not read a league', {error: error} );
+    return {}
+  }
+}
+
 // Every league with its settings and member count, whether or not it takes new members
 export async function getAllLeaguesForAdmin (): Promise<AdminLeague[]> {
   const db = getDatabase()
@@ -1144,12 +1157,14 @@ const callFunction = <T = unknown>(name: string, data?: Record<string, unknown>,
     return {code: "error", message: describeError(error).message || "Something went wrong. Try again."}
   })
 
-export type MemberAction = "approve" | "promote" | "demote" | "makeTreasurer" | "removeTreasurer" | "readd" | "deny" | "kick" | "ban" | "unban" | "add"
+export type MemberAction = "approve" | "promote" | "demote" | "makeTreasurer" | "removeTreasurer" | "readd" | "deny" | "kick" | "ban" | "unban" | "add" | "uninvite"
 
 export const joinLeague = (league: string) => callFunction('joinLeague', { league }, "You asked to join the league!")
 export const leaveLeague = (league: string) => callFunction('leaveLeague', { league }, "You left the league!")
-// action: approve, promote, demote, readd, deny, kick, ban, unban, or add (someone not in the league yet)
+// action: approve, promote, demote, readd, deny, kick, ban, unban, or add (someone not in the league yet; site admins only)
 export const setMemberStatus = (league: string, memberId: string, action: MemberAction) => callFunction('setMemberStatus', { league, memberId, action })
+// How a league admin invites someone: by the email they signed up with. They join once they accept (joinLeague).
+export const addMemberByEmail = (league: string, email: string) => callFunction('setMemberStatus', { league, email, action: 'add' })
 export const updateMember = (league: string, memberId: string, uDiscDisplayName: string, uDiscAliases: UDiscAliases) => (
   callFunction('updateMember', { league, memberId, uDiscDisplayName, uDiscAliases })
 )
@@ -1157,7 +1172,7 @@ export const syncMyNames = () => callFunction('syncMyNames')
 export const syncLeagueNames = (league: string) => callFunction<{ changed: number }>('syncLeagueNames', { league })
 export const createLeague = (leagueName: string, doink: boolean) => callFunction<{ league: string }>('createLeague', { leagueName, doink: Boolean(doink) }, "New league created!")
 export const deleteLeague = (league: string) => callFunction('deleteLeague', { league }, "You deleted the league!")
-// League admins get the people on the site (to add them); site admins get everyone with their admin status
+// League admins get the accounts of the people in their league; site admins get everyone with their admin status
 export const listUsers = (league?: string) => callFunction<ListedUser[]>('listUsers', { league })
 
 export const setSiteAdmin = (uid: string, siteAdmin: boolean): Promise<FunctionResult> => {
@@ -1170,7 +1185,7 @@ export const setLeagueSuspended = (league: string, suspended: boolean) => callFu
 export const setSiteSetting = (key: string, value: boolean | string) => callFunction('setSiteSetting', { key, value }, "Setting saved")
 // One-time setup for the database rules (the site owner only)
 export const bootstrapAccess = () => callFunction<{ siteAdmins: number; leagues: number; namesCopied: number }>('bootstrapAccess')
-// Their sign-in account itself has to be removed in the Firebase console
+// Also turns off their sign-in account
 export const deleteUser = (uid: string) => callFunction('deleteUser', { uid }, "User removed")
 
 // Saves the player's UDisc names on their own record, then has the functions copy them onto their entry in every

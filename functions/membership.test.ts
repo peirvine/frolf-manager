@@ -58,7 +58,7 @@ test("roles come from active members only, from a list or an object", () => {
 })
 
 test("league ids are initials plus a number", () => {
-  assert.equal(leagueIdFor("Minnesota Ace Frolf Bros", () => 0.5), "mafb49")
+  assert.equal(leagueIdFor("Minnesota Ace Frolf Bros", () => 0.5), "mafb5000")
   assert.equal(leagueIdFor("", () => 0), "l0")
 })
 

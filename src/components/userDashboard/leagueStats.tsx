@@ -205,7 +205,7 @@ export default function LeagueStats(props: { league: string, eloStats?: boolean 
               ))}
             </ul>
           </div>
-          <Button className="statsShare" variant="contained" onClick={() => getImage()}>Share Stats</Button>
+          <Button className="statsShare" variant="contained" data-no-capture onClick={() => getImage()}>Share League Stats</Button>
         </>
       ) : (
         <div className="statTiles">

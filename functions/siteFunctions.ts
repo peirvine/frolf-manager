@@ -1,6 +1,7 @@
 import { onCall, HttpsError } from 'firebase-functions/v2/https'
 import { defineString } from 'firebase-functions/params'
-import { PERMANENT_SITE_ADMIN_UID, db, read, requireSignIn, requireText, allUsers, requireSiteAdmin, requireLeague, type Data } from './access.ts'
+import { PERMANENT_SITE_ADMIN_UID, db, read, requireSignIn, requireText, allUsers, requireSiteAdmin, requireLeague, rateLimit, authAdmin, type Data } from './access.ts'
+import { audit } from './audit.ts'
 import { memberList, rolesOf, treasurersOf, type Players } from './membership.ts'
 import { bootstrap } from './bootstrap.ts'
 
@@ -24,8 +25,10 @@ const announce = async (entry: FeedbackEntry): Promise<void> => {
   if (!url) return
   const text = `New ${entry.kind} feedback from ${entry.name || 'someone'}${entry.email ? ` (${entry.email})` : ''}${entry.page ? ` on ${entry.page}` : ''}:\n${entry.message}`
   try {
-    // "text" is Slack's field and "content" is Discord's; each ignores the other
-    const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, content: text.slice(0, 2000) }) })
+    // "text" is Slack's field and "content" is Discord's; each ignores the other. Both are told not to let what someone
+    // typed ping anyone: Slack by escaping its <...> syntax, Discord by allowing no mentions.
+    const slack = text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: slack, content: text.slice(0, 2000), allowed_mentions: { parse: [] } }) })
     if (!res.ok) console.error('Feedback notification failed:', res.status)
   } catch (error) {
     console.error('Feedback notification failed:', error instanceof Error ? error.message : error)
@@ -41,6 +44,7 @@ export const submitFeedback = onCall<Data>(async ({ auth, data }) => {
   const kind = typeof data?.kind === 'string' && FEEDBACK_KINDS.includes(data.kind) ? data.kind : 'other'
   const message = requireText(data?.message, 'message', 2000)
   const page = typeof data?.page === 'string' ? data.page.slice(0, 200) : ''
+  await rateLimit('feedback', uid, 5, 10 * 60 * 1000)
   const entry: FeedbackEntry = { kind, message, page, uid, name: auth?.token?.name || '', email: auth?.token?.email || '', createdAt: Date.now() }
   await db().ref('feedback').push(entry)
   await announce(entry)
@@ -65,6 +69,7 @@ export const setSiteAdmin = onCall<Data>(async ({ auth, data }) => {
   const user = (await allUsers()).find(item => item.uid === uid)
   if (!user) throw new HttpsError('not-found', 'No such user.')
   await db().ref().update({ [`users/${user.key}/siteAdmin`]: siteAdmin, [`siteAdmins/${uid}`]: siteAdmin ? true : null })
+  await audit({ league: '', action: siteAdmin ? 'siteAdmin:add' : 'siteAdmin:remove', actor: auth?.uid ?? null, member: uid })
   return { ok: true }
 })
 
@@ -85,8 +90,8 @@ export const setSiteSetting = onCall<Data>(async ({ auth, data }) => {
   return { ok: true }
 })
 
-// Removes the user's record and their place in every league. Their sign-in account itself has to be removed in the
-// Firebase console.
+// Removes the user's record and their place in every league, and turns off their sign-in account so they can't come
+// back (it can be turned on again in the Firebase console).
 export const deleteUser = onCall<Data>(async ({ auth, data }) => {
   await requireSiteAdmin(auth)
   const uid = requireText(data?.uid, 'user')
@@ -105,8 +110,21 @@ export const deleteUser = onCall<Data>(async ({ auth, data }) => {
     }
   }))
   await db().ref().update(writes)
-  return { ok: true }
+  await audit({ league: '', action: 'user:delete', actor: auth?.uid ?? null, member: uid })
+  return { ok: true, signInDisabled: await disableSignIn(uid) }
 })
+
+// false if the sign-in account couldn't be turned off (the records are gone either way)
+const disableSignIn = async (uid: string): Promise<boolean> => {
+  try {
+    await authAdmin().updateUser(uid, { disabled: true })
+    await authAdmin().revokeRefreshTokens(uid)
+    return true
+  } catch (error) {
+    console.error('Could not turn off sign-in for', uid, error instanceof Error ? error.message : error)
+    return false
+  }
+}
 
 export const bootstrapAccess = onCall<Data>(async ({ auth }) => {
   const uid = requireSignIn(auth)

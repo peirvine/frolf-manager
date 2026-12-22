@@ -1,9 +1,10 @@
-import { useMemo, useState } from 'react'
+import { ReactNode, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Chip, MenuItem, Skeleton, TextField, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TableSortLabel } from '@mui/material'
+import { Button, Chip, MenuItem, Skeleton, TextField, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TableSortLabel } from '@mui/material'
 import LeagueGate from '../../context/LeagueGate'
 import { useLeague } from '../../context/leagueContext'
 import { useCurrentElo, useDoinkFund, useEloDeltas, useGatedSettings, useHandicaps, useHatCounts, usePlayerEloHistory, useScorecards } from '../../context/leagueData'
+import { shareImage } from '../../services/shareImage'
 import { getEloTimeline } from '../../services/eloService'
 import { isActiveMember } from '../../services/members'
 import { replayBagTags } from '../../services/bagTagService'
@@ -49,6 +50,36 @@ function Tile ({ label, value, hint }: { label: string; value: string | number; 
       <strong>{value}</strong>
       {hint && <small>{hint}</small>}
     </div>
+  )
+}
+
+function ShareButton ({ target, fileName, label }: { target: React.RefObject<HTMLElement>; fileName: string; label: string }) {
+  const [busy, setBusy] = useState(false)
+  const share = async () => {
+    if (!target.current || busy) return
+    setBusy(true)
+    try {
+      await shareImage(target.current, fileName)
+    } catch (error) {
+      console.error('Could not share stats', error)
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <Button className="statsShare" variant="contained" disabled={busy} onClick={share} data-no-capture>{label}</Button>
+  )
+}
+
+// A card on the page that can be shared as a picture on its own
+function Section ({ title, fileName, className = '', children }: { title: string; fileName: string; className?: string; children: ReactNode }) {
+  const ref = useRef<HTMLElement>(null)
+  return (
+    <section className={`statsCard ${className}`} ref={ref}>
+      <h3>{title}</h3>
+      {children}
+      <ShareButton target={ref} fileName={fileName} label={`Share ${title}`} />
+    </section>
   )
 }
 
@@ -168,18 +199,18 @@ export default function Stats () {
     ...(hasDoinks ? [{ id: 'doinks' as SortKey, label: 'Doinks' }] : []),
   ]
 
+  const pageRef = useRef<HTMLDivElement>(null)
   const roundsPlayed = Object.keys(cards).length
   const offSeason = countOffSeason(cards)
   const bestRound = useMemo(() => lines.flatMap(line => line.best ? [{ player: line.player, ...line.best }] : []).sort((a, b) => a.vsPar - b.vsPar)[0], [lines])
 
   return (
-    <div className="statsPage">
+    <div className="statsPage" ref={pageRef}>
       <h1>League Stats</h1>
       <LeagueGate>
         <p className="statsIntro">Everything the site tracks for your league{season !== undefined ? ` in ${season}` : ""}, in one place.</p>
 
-        <section className="statsCard">
-          <h3>Season at a glance</h3>
+        <Section title="Season at a glance" fileName="league-stats-glance.png">
           {loaded ? (
             <div className="statsTiles">
               <Tile label="Rounds" value={roundsPlayed} hint={offSeason > 0 ? `${offSeason} off-season` : undefined} />
@@ -193,10 +224,9 @@ export default function Stats () {
           ) : (
             <div className="statsTiles">{[0, 1, 2, 3].map(i => <Skeleton key={i} variant="rounded" height={70} />)}</div>
           )}
-        </section>
+        </Section>
 
-        <section className="statsCard">
-          <h3>Players</h3>
+        <Section title="Players" fileName="league-stats-players.png">
           {!loaded ? <Skeleton variant="rounded" height={160} /> : sorted.length === 0 ? <i>No one has played a round this season yet.</i> : (
             <>
             <TextField
@@ -258,22 +288,20 @@ export default function Stats () {
             </TableContainer>
             </>
           )}
-        </section>
+        </Section>
 
         {loaded && (records.lowest || records.biggestMargin) && (
-          <section className="statsCard">
-            <h3>Round records</h3>
+          <Section title="Round records" fileName="league-stats-records.png">
             <div className="statsTiles recordTiles">
               {records.lowest && <Tile label="Lowest round" value={formatVsPar(records.lowest.value)} hint={`${records.lowest.player} at ${records.lowest.course}, ${formatDate(records.lowest.date)}`} />}
               {records.highest && <Tile label="Highest round" value={formatVsPar(records.highest.value)} hint={`${records.highest.player} at ${records.highest.course}, ${formatDate(records.highest.date)}`} />}
               {records.biggestMargin && <Tile label="Biggest win" value={`${records.biggestMargin.value} ${records.biggestMargin.value === 1 ? 'stroke' : 'strokes'}`} hint={`${records.biggestMargin.player} at ${records.biggestMargin.course}, ${formatDate(records.biggestMargin.date)}`} />}
               {records.largestField && <Tile label="Biggest card" value={`${records.largestField.value} players`} hint={`${records.largestField.course}, ${formatDate(records.largestField.date)}`} />}
             </div>
-          </section>
+          </Section>
         )}
 
-        <section className="statsCard">
-          <h3>Courses</h3>
+        <Section title="Courses" fileName="league-stats-courses.png">
           {!loaded ? <Skeleton variant="rounded" height={120} /> : courseRows.length === 0 ? <i>No rounds have been played this season yet.</i> : (
             <TableContainer className="statsTable statsCourses">
               <Table size="small" aria-label="course stats">
@@ -308,7 +336,7 @@ export default function Stats () {
               </Table>
             </TableContainer>
           )}
-        </section>
+        </Section>
 
         <section className="statsCard statsHighlights">
           {leagueId && <LeagueStats league={leagueId} eloStats={!bagTags} />}
@@ -324,6 +352,8 @@ export default function Stats () {
             {hasDoinks && <li><Link to="/doink">Doink fund</Link></li>}
           </ul>
         </section>
+
+        <ShareButton target={pageRef} fileName="league-stats.png" label="Share All Stats" />
       </LeagueGate>
     </div>
   )

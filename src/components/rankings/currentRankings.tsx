@@ -34,7 +34,6 @@ import BagTagRankings from './bagTagRankings'
 import RankingComparison from './rankingComparison'
 import { rankingSystemOf } from '../../services/bagTagService'
 
-// import { getRankingsFromGoogle } from '../../services/googleSheetsService';
 import { useLeague } from '../../context/leagueContext'
 import { isActiveMember } from '../../services/members'
 import { useCurrentElo, useEloDeltas, useEloGraph, usePlayerEloHistory } from '../../context/leagueData'

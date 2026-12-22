@@ -3,6 +3,8 @@
 process.env.FIREBASE_DATABASE_EMULATOR_HOST = '127.0.0.1:9100'
 process.env.GCLOUD_PROJECT = 'demo-dgm-rules'
 process.env.DATABASE_URL = 'http://127.0.0.1:9100?ns=demo-dgm-rules'
+// Nothing listens here: keeps the sign-in calls deleteUser makes from ever leaving this machine
+process.env.FIREBASE_AUTH_EMULATOR_HOST = '127.0.0.1:9'
 
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -128,6 +130,68 @@ test('a site admin can run any league, and adding puts someone in as a member', 
   await rejects(run(league.setMemberStatus, OWNER, { league: 'lg', memberId: CAROL, action: 'add' }), 'failed-precondition')
 })
 
+test('a league admin adds people by email, not by id', async () => {
+  await db().ref(`users/Carol ${CAROL}/email`).set('Carol@Example.com')
+  await rejects(run(league.setMemberStatus, ALICE, { league: 'lg', memberId: CAROL, action: 'add' }), 'permission-denied')
+  await rejects(run(league.setMemberStatus, ALICE, { league: 'lg', email: 'nobody@example.com', action: 'add' }), 'not-found')
+  await rejects(run(league.setMemberStatus, BOB, { league: 'lg', email: 'carol@example.com', action: 'add' }), 'permission-denied')
+  await run(league.setMemberStatus, ALICE, { league: 'lg', email: ' carol@example.com ', action: 'add' })
+  assert.equal((await playerWith(CAROL)).membershipStatus, 'Invited')
+  assert.equal(await read(`lg/memberRoles/${CAROL}`), null)
+  // nothing but cancelling moves them on without their say
+  for (const action of ['approve', 'promote', 'readd', 'kick', 'ban']) {
+    await rejects(run(league.setMemberStatus, ALICE, { league: 'lg', memberId: CAROL, action }), 'failed-precondition')
+  }
+  await db().ref('lg/info/acceptingPlayers').set(false)
+  await run(league.joinLeague, CAROL, { league: 'lg' })
+  assert.equal((await playerWith(CAROL)).membershipStatus, 'Member')
+  assert.equal(await read(`lg/memberRoles/${CAROL}`), 'Member')
+})
+
+test('an invitation can be cancelled or declined', async () => {
+  await db().ref(`users/Carol ${CAROL}/email`).set('carol@example.com')
+  const invite = () => run(league.setMemberStatus, ALICE, { league: 'lg', email: 'carol@example.com', action: 'add' })
+  await invite()
+  await run(league.setMemberStatus, ALICE, { league: 'lg', memberId: CAROL, action: 'uninvite' })
+  assert.deepEqual(await userLeagues('Carol', CAROL), [])
+  await invite()
+  await run(league.leaveLeague, CAROL, { league: 'lg' })
+  assert.equal((await players()).some(member => member.id === CAROL), false)
+  await rejects(run(league.setMemberStatus, ALICE, { league: 'lg', memberId: BOB, action: 'uninvite' }), 'failed-precondition')
+})
+
+test('leaving does not undo a ban, and the last admin cannot walk away from members', async () => {
+  await run(league.setMemberStatus, ALICE, { league: 'lg', memberId: BOB, action: 'ban' })
+  await run(league.leaveLeague, BOB, { league: 'lg' })
+  await rejects(run(league.joinLeague, BOB, { league: 'lg' }), 'failed-precondition')
+  assert.equal((await playerWith(BOB)).membershipStatus, 'Banned from the League')
+  await run(league.setMemberStatus, ALICE, { league: 'lg', memberId: DAVE, action: 'approve' })
+  await rejects(run(league.leaveLeague, ALICE, { league: 'lg' }), 'failed-precondition')
+})
+
+test("a member can't take another member's UDisc name", async () => {
+  await db().ref(`users/Bob ${BOB}/uDiscDisplayName`).set('alice')
+  await run(league.syncMyNames, BOB, {})
+  assert.equal((await playerWith(BOB)).uDiscDisplayName, 'Bob')
+  await rejects(run(league.updateMember, ALICE, { league: 'lg', memberId: BOB, uDiscDisplayName: 'Alice' }), 'already-exists')
+})
+
+test('a suspended league is closed to its admin but not to site admins', async () => {
+  await db().ref('lg/info/suspended').set(true)
+  await rejects(run(league.setMemberStatus, ALICE, { league: 'lg', memberId: DAVE, action: 'approve' }), 'failed-precondition')
+  await rejects(run(league.deleteLeague, ALICE, { league: 'lg' }), 'failed-precondition')
+  await run(league.setMemberStatus, OWNER, { league: 'lg', memberId: DAVE, action: 'approve' })
+})
+
+test('feedback and new leagues are rate limited, and deleted ids are remembered', async () => {
+  for (let i = 0; i < 5; i++) await run(site.submitFeedback, BOB, { kind: 'bug', message: `m${i}` })
+  await rejects(run(site.submitFeedback, BOB, { kind: 'bug', message: 'again' }), 'resource-exhausted')
+  for (let i = 0; i < 5; i++) await run(league.createLeague, CAROL, { leagueName: `League ${i}` })
+  await rejects(run(league.createLeague, CAROL, { leagueName: 'One more' }), 'resource-exhausted')
+  await run(league.deleteLeague, ALICE, { league: 'lg' })
+  assert.equal(await read('deletedLeagues/lg'), true)
+})
+
 test('leaving removes the person everywhere', async () => {
   await run(league.leaveLeague, BOB, { league: 'lg' })
   assert.equal((await players()).some(member => member.id === BOB), false)
@@ -187,7 +251,8 @@ test('deleting a league takes it off the index and every account', async () => {
 
 test('listing users: league admins and site admins only', async () => {
   const asLeagueAdmin = await run(league.listUsers, ALICE, { league: 'lg' })
-  assert.equal(asLeagueAdmin.length, 5)
+  // only the people in their league, not everyone on the site
+  assert.deepEqual(asLeagueAdmin.map((user: { uid: string }) => user.uid).sort(), [ALICE, BOB, DAVE])
   assert.equal('siteAdmin' in asLeagueAdmin[0], false)
   const asSiteAdmin = await run(league.listUsers, OWNER, {})
   assert.equal(asSiteAdmin.find((user: { uid: string }) => user.uid === OWNER)?.siteAdmin, true)

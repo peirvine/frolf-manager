@@ -3,37 +3,21 @@
   "version": "2.1.0",
   "private": true,
   "dependencies": {
-    "@auth0/auth0-react": "^1.12.1",
     "@emotion/react": "^11.10.4",
     "@emotion/styled": "^11.10.4",
     "@fontsource/roboto": "^4.5.8",
     "@mui/icons-material": "^5.10.9",
     "@mui/material": "^5.10.9",
-    "@testing-library/jest-dom": "^5.16.5",
-    "@testing-library/react": "^13.3.0",
-    "@testing-library/user-event": "^13.5.0",
-    "@types/jest": "^27.5.2",
-    "@types/react": "^18.0.17",
-    "@types/react-dom": "^18.0.6",
-    "@types/react-router": "^5.1.20",
-    "axios": "^1.6.0",
-    "downloadjs": "^1.4.7",
-    "firebase": "^10.0.0",
+    "firebase": "^13.5.1",
     "html-to-image": "^1.11.11",
-    "jose": "^4.15.5",
-    "jsrsasign": "^11.0.0",
-    "jsrsasign-util": "^1.0.5",
-    "papaparse": "^5.4.1",
+    "papaparse": "^5.7.2",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
     "react-firebase-hooks": "^5.1.1",
-    "react-router-dom": "^6.21.1",
-    "react-scripts": "5.0.1",
+    "react-router-dom": "^7.18.8",
     "react-webcam": "^7.2.0",
     "recharts": "^2.4.3",
     "sass": "^1.57.1",
-    "scss": "^0.2.4",
-    "typescript": "^4.7.4",
     "web-vitals": "^2.1.4"
   },
   "scripts": {
@@ -50,7 +34,7 @@
     "emulators": "firebase emulators:start --import=./emulator-data --export-on-exit",
     "frolf": "node scripts/frolf.ts",
     "rules": "node scripts/buildDatabaseRules.ts",
-    "test:rules": "node scripts/buildDatabaseRules.ts && firebase emulators:exec --only database --config firebase.rules-test.json --project demo-dgm-rules \"node --test functions/rules.test.ts functions/functions.test.ts\""
+    "test:rules": "node scripts/buildDatabaseRules.ts && firebase emulators:exec --only database --config firebase.rules-test.json --project demo-dgm-rules \"node --test --test-concurrency=1 functions/rules.test.ts functions/functions.test.ts\""
   },
   "eslintConfig": {
     "extends": [
@@ -76,10 +60,27 @@
   "license": "MIT",
   "devDependencies": {
     "@babel/plugin-proposal-private-property-in-object": "^7.21.11",
+    "@testing-library/jest-dom": "^5.17.0",
+    "@testing-library/react": "^13.4.0",
+    "@testing-library/user-event": "^13.5.0",
+    "@types/jest": "^27.5.2",
     "@types/node": "^22.20.5",
     "@types/papaparse": "^5.5.2",
+    "@types/react": "^18.3.33",
+    "@types/react-dom": "^18.3.7",
+    "@types/react-router": "^5.1.20",
     "@types/react-router-dom": "^5.3.3",
     "eslint": "^8.32.0",
-    "eslint-plugin-react": "^7.32.1"
+    "eslint-plugin-react": "^7.32.1",
+    "react-scripts": "^5.0.1",
+    "typescript": "^4.9.5"
+  },
+  "overrides": {
+    "websocket-driver": "^0.8.3"
+  },
+  "jest": {
+    "moduleNameMapper": {
+      "^react-router/dom$": "<rootDir>/node_modules/react-router/dist/development/dom-export.js"
+    }
   }
 }

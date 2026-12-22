@@ -1,4 +1,3 @@
-// import { addScorecardToGoogle } from './googleSheetsService'
 import { getLeagueSettings, writeScorecardToDatabase, setCardHatWinners, takeRoundDoinks } from '../firebase'
 import { rankingSystemOf } from './bagTagService'
 import { calculateElo, changeHatWinners, type EloSimulation } from './eloService'
@@ -52,11 +51,11 @@ export async function uDiscDump (card: string | string[], league: string | null 
     // Members are saved under their main UDisc name, whichever of their names this export used
     const names = await getUDiscNameLookup(leagueId)
     playerArray = rows.map(({ player, total, plusMinus, rating, holes }) => ({ player: toMainUDiscName(names, player), total, plusMinus, rating, holes }))
-    const course = parRow.course.replace(/[.#$[\]]/g, '')
+    const course = parRow.course.replace(/[.#$[\]/]/g, '')
 
     returnValue = {
       course: isPreseason ? "(Off-Season) " + course : course,
-      layout: parRow.layout.replace(/[.#$[\]]/g, ''),
+      layout: parRow.layout.replace(/[.#$[\]/]/g, ''),
       par: parRow.total,
       date: parRow.startDate,
       playerArray,

@@ -1,6 +1,10 @@
 @import "../../globalStyles.scss";
 
 .statsPage {
+  .statsShare {
+    margin-top: 10px;
+  }
+
   .statsIntro {
     margin: -4px 0 16px;
     opacity: 0.7;

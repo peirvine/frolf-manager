@@ -1,8 +1,12 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import LeaguePlayersManager from './leaguePlayersManager'
-import { setMemberStatus } from '../../firebase'
+import { setMemberStatus, addMemberByEmail, listUsers } from '../../firebase'
 
-beforeEach(() => { jest.mocked(setMemberStatus).mockResolvedValue({ code: 'success', message: '' }) })
+beforeEach(() => {
+  jest.mocked(setMemberStatus).mockResolvedValue({ code: 'success', message: '' })
+  jest.mocked(addMemberByEmail).mockResolvedValue({ code: 'success', message: '' })
+  jest.mocked(listUsers).mockResolvedValue({ code: "success", message: '', data: [{ key: "New Person u9", uid: "u9", name: "New Person", email: "new@example.com", uDiscDisplayName: "" }] })
+})
 
 jest.mock('../../firebase', () => ({
   getLeagueMembers: () => Promise.resolve([
@@ -12,8 +16,9 @@ jest.mock('../../firebase', () => ({
     { id: "u4", name: "Amy Admin", membershipStatus: "Admin", isTreasurer: true },
     { id: "u5", name: "Pat Pending", membershipStatus: "Pending" },
   ]),
-  listUsers: () => Promise.resolve({ code: "success", data: [{ uid: "u9", name: "New Person", email: "new@example.com" }] }),
+  listUsers: jest.fn(),
   setMemberStatus: jest.fn(),
+  addMemberByEmail: jest.fn(),
   updateMember: () => Promise.resolve({ code: 'success', message: '' }),
   syncLeagueNames: jest.fn(),
 }))
@@ -40,4 +45,13 @@ test("approves a pending request", async () => {
   await screen.findByText("Pat Pending")
   fireEvent.click(screen.getByRole("button", { name: "Approve" }))
   await waitFor(() => expect(setMemberStatus).toHaveBeenCalledWith("lg", "u5", "approve"))
+})
+
+test("invites someone by email when no outside accounts are sent", async () => {
+  jest.mocked(listUsers).mockResolvedValue({ code: "success", message: '', data: [] })
+  render(<LeaguePlayersManager league="lg" />)
+  await screen.findByText("Zed Member")
+  fireEvent.change(screen.getByRole("textbox", { name: "Email of the player to invite" }), { target: { value: " new@example.com " } })
+  fireEvent.click(screen.getByRole("button", { name: "Invite" }))
+  await waitFor(() => expect(addMemberByEmail).toHaveBeenCalledWith("lg", "new@example.com"))
 })
